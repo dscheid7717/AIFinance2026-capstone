@@ -70,8 +70,29 @@ See [`reuse-log.md`](reuse-log.md).
 
   Either one turns WATCH/DEFER into DO NOT INITIATE (tested). Any breached trigger, including the AI's
   export-control judgment, sets the system to "escalate: rerun before acting".
-- **Run record (Drew):** _date, model, filing, status. Paste the summary printed by
-  `python genai.py --run`._
+- **Run record (2026-12-01, API route, model `gpt-oss:120b`):** filing NVIDIA 10-Q Q2 FY2027, period
+  ended 2026-07-26, filed 2026-08-26, accession 0001045810-26-000075 (`data/nvda_latest_10q.json`).
+
+  | Run | Time (UTC) | Status | What happened |
+  |---|---|---|---|
+  | 1 | 21:35:50 | rejected | prior-year revenue quote `"Revenue $ 46,743"` is not in the filing: the model dropped the current-quarter column from the line `Revenue $ 96,221 $ 46,743 $ 177,837 $ 90,805`. The value 46,743 was right; the quote was built, not copied. Kept in `output/genai_run1_rejected_2026-12-01.json` |
+  | 2 | 21:36:16 | rejected | same stitched quote. Kept in `output/genai_run2_rejected_2026-12-01.json` |
+  | 3 | 21:36:49 | **accepted** | after one prompt rule was added (quote the whole table line, never drop columns); the guard was not changed. Saved in `output/genai_monitoring.json` |
+
+  Run 3, as printed by `python genai.py --check`:
+  ```
+  Route api, model gpt-oss:120b, status ACCEPTED
+    [HOLDS       ] Quarterly revenue: 96,221 vs 46,743 a year earlier and 96,221 in Q2 (breached if below a year earlier; weakened if below Q2; rerun if below 90,000)
+    [WEAKENED    ] Quarterly gross margin: 72,142 / 96,221 = 74.98% (breached below 67%; weakened below the 75.0% forecast)
+    [HOLDS       ] Excess purchase obligations / inventory: 2,138 / inventory 31,575 = 6.8% (trigger above 12.8%)
+    [WEAKENED    ] Export controls (AI judgment): New licensing restrictions on H200 shipments to China limit sales to less than 1% of data-center revenue.
+  ```
+  The integrated report applies these facts: corporate rule with verified 10-Q facts, WATCH/DEFER.
+  Revenue 96,221 matches the known answer for this filing. All three runs judged export controls
+  "weakened". Run 1's export-control quote also reports a $0.4 billion H200 charge for excess inventory
+  and purchase obligations, which the prompt's own definition of "breached" covers; runs 2 and 3 quoted
+  only the licensing sentence, though the charge is in the same paragraph (line 768 of
+  `data/nvda_latest_10q.txt`).
 - **Challenge or correction (Drew):** _the documented case where you challenged or corrected the AI's
   output: what it said, the evidence you checked it against, and what you did (accept / modify /
   reject). It must be a real case from your runs._
@@ -142,4 +163,5 @@ _(Yours to write with AI off: the prediction, committed to GitHub before the run
 | 2026-12-01 | Claude Code (Claude Opus 5.5) | Set up the capstone repo: copied the Project 1 and 2 code, repaired two import paths, wrote the README, document skeletons and reuse log | Reran both test suites (27 OK each); compared the copies with the source repos | accepted |
 | 2026-12-01 | Claude Code (Claude Opus 5.5) | Read the capstone spec and the repo; drafted a gap analysis and build plan (a multi-agent review pass removed a draft that pre-empted my Locked Record choice and my decision) | _(Drew: how you checked it)_ | _(Drew)_ |
 | 2026-12-01 | Claude Code (Claude Opus 5.5) | Wrote `integration.py`, `genai.py`, `components.py`, the combined `app.py`, 58 tests, three repairs to reused code, and drafts of the README and the factual sections of this file | _(Drew: hand checks above; your review of the code)_ | _(Drew)_ |
-| _date_ | Purdue GenAI Studio _(model)_ | 10-Q reading in the system (`genai.call_genai`) | guard + your challenge case | _(Drew)_ |
+| 2026-12-01 | Claude Code (Claude Opus 5.5) | Ran `genai.py --models`, `--fetch`, `--run` (3 runs) and `integration.py --freeze`; diagnosed the two rejections; added the whole-table-line rule to the prompt; fixed a console printing crash | _(Drew: e.g. compared the rejected quotes with line 91 of `data/nvda_latest_10q.txt`)_ | _(Drew)_ |
+| 2026-12-01 | Purdue GenAI Studio (`gpt-oss:120b`) | 10-Q reading in the system (`genai.call_genai`): runs 1-2 rejected by the guard, run 3 accepted | guard + the challenge case above | _(Drew)_ |
