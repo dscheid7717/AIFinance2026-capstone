@@ -29,6 +29,7 @@ See [`reuse-log.md`](reuse-log.md).
 |---|---|---|---|
 | NVIDIA 10-K FY2026 | SEC EDGAR, acc. 0001045810-26-000021 | filed 2026-02-25 | corporate pro-forma, bridge |
 | NVIDIA 10-Q Q2 FY2027 | SEC EDGAR, acc. 0001045810-26-000075 | filed 2026-08-26 | corporate FY2027E revenue; GenAI known-answer test |
+| NVIDIA 10-Q Q1 FY2027 | SEC EDGAR, acc. 0001045810-26-000052 (`data/nvda_q1_fy2027_10q.txt`) | filed 2026-05-20 | checking when the H200 charge first appeared (challenge case); not read by the GenAI component |
 | NVDA, AMD, AVGO prices; 10-year Treasury (^TNX) 5.19% | Yahoo Finance via `yfinance` | close 2026-10-14 | corporate price, risk-free, comps |
 | AMD and Broadcom 10-Ks | SEC XBRL company facts | FY2025 | corporate comps |
 | BIL, IEF, LQD, VT monthly prices | Yahoo Finance via `yfinance` | 2021-10 to 2026-10 | investment risk estimates |
@@ -99,7 +100,7 @@ See [`reuse-log.md`](reuse-log.md).
 
 ## Cross-component test
 
-Two kinds, both in `test_integration.py` and both run before every freeze.
+Three parts, all in `test_integration.py` and all run before every freeze.
 
 1. **Failure of a shared input (the run stops).** `shared_input_checks()` raises `SharedInputError`,
    and no result is produced, if:
@@ -113,12 +114,25 @@ Two kinds, both in `test_integration.py` and both run before every freeze.
    apart (pass).
 2. **Contradiction between the components (flagged).** The corporate engine solves for the ERP at
    which NVDA's DCF value equals its $221.30 price, with beta 2.216 and the forecast held: **1.15%**. Passed
-   into the reserve's engine, it leaves **no mandate-passing mix**; the reserve needs at least 4.85%. Both
+   into the reserve's engine, it leaves **no mandate-passing mix**; the reserve needs at least 4.80%. Both
    components assume 5%, and NVDA's market price is inconsistent with that judgment. The contradiction is
    flagged in the report, the frozen output and the Committee page.
    - Independent check: the implied cost of equity, 5.19% + 2.216 × 1.15% = **7.74%**, equals the
      corporate component's own reverse-DCF result from a different solve (beta with ERP held): 7.74%.
      Tested in `test_implied_erp_agrees_with_the_corporate_reverse_dcf`.
+3. **The hurdle, with a three-way check (investment output → corporate input).** The reserve's
+   break-even ERP, the lowest ERP at which a mandate-passing mix exists, is solved exactly by bisection on
+   the investment engine: **4.80%**. (Project 2 searched a 0.05-point grid, which rounds this up to its 4.85%
+   stop level.) It is passed into the corporate engine, which values NVDA at it: $81.54 a share at today's
+   price. Because NVDA's WACC weights equity at the market price, the break-even price is solved as a fixed
+   point: **$81.76**. NVDA does not meet the reserve's ERP; the price would have to fall 63.1%.
+   - Three-way check, recorded with the other checks on every run: "price at or below the value at
+     4.80%", "the ERP the price offers (1.15%) is at least 4.80%" and "the reserve engine has a passing mix
+     at the ERP the price offers" must give the same answer. They do (all no). Tested in the `Hurdle` class,
+     including a $50 price that meets the hurdle, a deliberately inconsistent result the check catches, and
+     two cases an independent review found (a price implying 4.84%, and a reserve that passes at 3%).
+   - What it is: a consistency test, not a forecast. It asks whether NVDA offers the equity premium the
+     reserve's own plan relies on. The 4.80% is a floor the reserve needs, not an estimate of the market ERP.
 
 ## Validation register
 
@@ -130,13 +144,15 @@ Two kinds, both in `test_integration.py` and both run before every freeze.
 | Shared ERP reaches both engines in their own units | `test_one_erp_reaches_both_components_in_their_own_units` | OK |
 | Shared-input failures stop the run | 6 tests (ERP set per component, absurd ERP, ERP units, Treasury gap, missing Treasury, stale date) | OK |
 | Implied ERP values NVDA at its price | `test_implied_erp_values_nvda_at_its_price` | OK |
+| The hurdle: the reserve's exact break-even reaches the corporate engine; the break-even price is a fixed point; price, ERP and reserve-engine tests agree; edge cases report instead of crashing | 12 tests in `Hurdle` | OK |
 | Two solves agree on the implied cost of equity | `test_implied_erp_agrees_with_the_corporate_reverse_dcf` | OK |
 | Project 2's typed stop levels (4.85%, 3.82%) match the engine | `test_project2_typed_stop_levels_match_the_computed_ones` | OK |
 | Monitoring rule changes the action only through the written thresholds; a breach overrides INITIATE | 7 tests in `Monitoring` | OK |
 | AI guard rejects invented quotes, partial or wrong-column numbers, NaN, off-topic export quotes, broken invariants, bad statuses, non-JSON; stale readings | 18 guard and record tests in `test_genai.py` | OK |
 | GenAI Studio null body or 429 is retried; an auth error is not | 3 tests with a fake server | OK |
-| Combined app: all three pages render with no exception; the ERP what-if updates both components | Streamlit `AppTest`, 2026-12-01 | OK |
-| **Hand checks (Drew)** | _recompute by hand: (a) 7.74% = 5.19% + 2.216 × 1.15%; (b) 0.05 ↔ 5.0 conversion; (c) one guard rejection on a reply you edit yourself_ | _to do_ |
+| Combined app: all three pages render with no exception, inside the app and run alone; the ERP what-if and reset work | Streamlit `AppTest`, 2026-12-01 | OK |
+| Display formatters: true minus signs, dashes for missing values, signed deltas, escaped text | 7 tests in `test_ui.py` | OK |
+| **Hand checks (Drew)** | _recompute by hand: (a) 7.74% = 5.19% + 2.216 × 1.15%; (b) 0.05 ↔ 5.0 conversion; (c) one guard rejection on a reply you edit yourself; (d) 1 − 81.76 / 221.30 = 63.1%_ | _to do_ |
 
 The tests were drafted with Claude Code. Under the AI Boundary Card they are not evidence on their own;
 the hand checks above are.
@@ -150,7 +166,7 @@ _(Yours to write with AI off: the prediction, committed to GitHub before the run
 - The implied ERP is evidence about one stock's pricing with beta and forecast held, not a market-wide
   ERP estimate.
 - The components price 16 days apart; the shared-input check tolerates a 25bp Treasury gap.
-- Both decisions rest on one ERP judgment; below 4.85% the reserve has no passing mix.
+- Both decisions rest on one ERP judgment; below 4.80% the reserve has no passing mix (4.85% on Project 2's grid).
 - The GenAI component reads only the excerpts `excerpts()` selects (keyword windows, about 20,000
   characters). A disclosure outside them is not read.
 - On 2026-12-01 the newest 10-Q on EDGAR is the Q2 FY2027 filing the forecast already uses. The
@@ -162,6 +178,8 @@ _(Yours to write with AI off: the prediction, committed to GitHub before the run
 |---|---|---|---|---|
 | 2026-12-01 | Claude Code (Claude Opus 5.5) | Set up the capstone repo: copied the Project 1 and 2 code, repaired two import paths, wrote the README, document skeletons and reuse log | Reran both test suites (27 OK each); compared the copies with the source repos | accepted |
 | 2026-12-01 | Claude Code (Claude Opus 5.5) | Read the capstone spec and the repo; drafted a gap analysis and build plan (a multi-agent review pass removed a draft that pre-empted my Locked Record choice and my decision) | _(Drew: how you checked it)_ | _(Drew)_ |
-| 2026-12-01 | Claude Code (Claude Opus 5.5) | Wrote `integration.py`, `genai.py`, `components.py`, the combined `app.py`, 58 tests, three repairs to reused code, and drafts of the README and the factual sections of this file | _(Drew: hand checks above; your review of the code)_ | _(Drew)_ |
+| 2026-12-01 | Claude Code (Claude Opus 5.5) | Wrote `integration.py`, `genai.py`, `components.py`, the combined `app.py`, 58 tests (66 after the hurdle), three repairs to reused code, and drafts of the README and the factual sections of this file | _(Drew: hand checks above; your review of the code)_ | _(Drew)_ |
 | 2026-12-01 | Claude Code (Claude Opus 5.5) | Ran `genai.py --models`, `--fetch`, `--run` (3 runs) and `integration.py --freeze`; diagnosed the two rejections; added the whole-table-line rule to the prompt; fixed a console printing crash | _(Drew: e.g. compared the rejected quotes with line 91 of `data/nvda_latest_10q.txt`)_ | _(Drew)_ |
+| 2026-12-01 | Claude Code (Claude Opus 5.5) | Built the hurdle at my request (my design: the reserve's ERP defines the test NVDA must meet): `hurdle()`, `hurdle_agrees()`, the Committee-page panel and chart, 8 tests; downloaded the Q1 FY2027 10-Q | _(Drew)_ | _(Drew)_ |
+| 2026-12-01 | Claude Code (Claude Opus 5.5) | Redesigned the interface at my request: a research pass on premium investment tools, a design spec, `ui.py` (shared design system) and the restyle of all three pages; the mission line is a draft for me to finalize | _(Drew)_ | _(Drew)_ |
 | 2026-12-01 | Purdue GenAI Studio (`gpt-oss:120b`) | 10-Q reading in the system (`genai.call_genai`): runs 1-2 rejected by the guard, run 3 accepted | guard + the challenge case above | _(Drew)_ |

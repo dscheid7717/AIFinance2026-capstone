@@ -1,11 +1,12 @@
-"""Project 2 app: a portfolio terminal for the foundation reserve's committee.
+"""Project 2 app: the foundation reserve's portfolio page ("Reserve" in the capstone app).
 
-Status bar, function tabs, dense panels: the mandate verdicts, the constrained portfolio, the stress run,
-the point-in-time CPI signal and the data behind them. Every number comes from engine.py; nothing is
-computed here. Run: streamlit run app.py
+Masthead and verdict, a tear-sheet strip, then dense tabs: the mandate verdicts, the constrained portfolio,
+the stress run, the point-in-time CPI signal and the data behind them. Every number comes from engine.py
+via analysis.build(); nothing is computed here. Styling comes from the shared design system (ui.py).
+
+Run from the capstone root (so .streamlit/config.toml is found):   streamlit run investment/app.py
 """
 
-import datetime
 import html
 import pathlib
 import sys
@@ -17,108 +18,57 @@ import streamlit as st
 # Capstone: load this component through components.py, because corporate/ also has an analysis.py.
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 from components import engine, investment as analysis  # noqa: E402
+import ui  # noqa: E402
 
+T = ui.T
 BASE = analysis.BASE_INPUTS
-
-# Terminal palette: near-black panels, warm off-white text, amber for data, one orange accent for the
-# constrained portfolio, green/red only for pass/fail and always with a glyph and a word.
-BG, PANEL, LINE, TEXT, MUTED = "#0B0D10", "#12161B", "#252C34", "#E8E3D8", "#9AA4AE"
-AMBER, ACCENT, GOOD, BAD = "#F5A524", "#FF7A1A", "#4CC38A", "#FF6B63"
-
-STYLE = f"""
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap');
-:root {{ --bg:{BG}; --panel:{PANEL}; --line:{LINE}; --text:{TEXT}; --muted:{MUTED}; --amber:{AMBER};
-  --accent:{ACCENT}; --good:{GOOD}; --bad:{BAD}; --mono:'Geist Mono',Consolas,monospace; --sans:'Geist','Segoe UI',sans-serif; }}
-.stApp {{ background: var(--bg); color: var(--text); font-family: var(--sans); }}
-.stApp p, .stApp li, .stApp label, .stApp span {{ font-family: var(--sans); }}
-.block-container {{ max-width: 1400px; padding: 1rem 1.25rem 3rem; }}
-#MainMenu, footer, [data-testid="stMainMenu"], [data-testid="stAppDeployButton"], [data-testid="stToolbarActions"],
-[data-testid="stDecoration"] {{ display: none; }}
-header[data-testid="stHeader"] {{ background: transparent; height: 0; overflow: visible; }}
-/* keep the reopen-sidebar button reachable when the sidebar is collapsed (narrow windows collapse it) */
-[data-testid="stExpandSidebarButton"] {{ position: fixed; top: .6rem; left: .6rem; z-index: 1000;
-  background: var(--panel); border: 1px solid var(--accent); color: var(--accent); }}
-section[data-testid="stSidebar"] {{ background: #0F1317; border-right: 1px solid var(--line); }}
-section[data-testid="stSidebar"] * {{ color: var(--text); }}
-
-/* status bar */
-.bar {{ display:flex; flex-wrap:wrap; align-items:stretch; border:1px solid var(--line); background:var(--panel);
-  border-radius:6px; overflow:hidden; margin-bottom:10px; }}
-.brand {{ background: var(--amber); color:#111; font-family:var(--mono); font-weight:600; padding:8px 10px;
-  font-size:13px; letter-spacing:.04em; display:flex; align-items:center; }}
-.cell {{ padding:6px 10px; border-left:1px solid var(--line); display:flex; flex-direction:column; justify-content:center; }}
-.cell .k {{ font-size:10.5px; color:var(--muted); letter-spacing:.06em; text-transform:uppercase; }}
-.cell .v {{ font-family:var(--mono); font-size:13px; color:var(--amber); font-weight:500; white-space:nowrap; }}
-.cell .v.good {{ color:var(--good); }} .cell .v.bad {{ color:var(--bad); }}
-.disclaimer {{ font-size:12px; color:var(--muted); margin:-4px 0 10px; }}
-.modified {{ background:#3A2A0A; color:var(--amber); border:1px solid #6B4B12; border-radius:6px; padding:6px 12px;
-  font-size:13px; margin-bottom:10px; font-family:var(--mono); }}
-
-/* tabs as function keys */
-.stTabs [data-baseweb="tab-list"] {{ gap:4px; border-bottom:1px solid var(--line); }}
-.stTabs [data-baseweb="tab"] {{ background:var(--panel); border:1px solid var(--line); border-bottom:0;
-  border-radius:6px 6px 0 0; padding:6px 14px; font-family:var(--mono); font-size:13px; color:var(--muted); }}
-.stTabs [aria-selected="true"] {{ background:var(--amber) !important; color:#111 !important; }}
-.stTabs [aria-selected="true"] p {{ color:#111 !important; font-weight:600; }}
-.stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] {{ display:none; }}
-
-/* panels */
-[class*="st-key-pnl"] {{ background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px 14px; }}
-[data-testid="stHorizontalBlock"]:has([class*="st-key-pnl"]) {{ align-items:stretch; }}
-[data-testid="stColumn"]:has([class*="st-key-pnl"]) > div,
-[data-testid="stColumn"]:has([class*="st-key-pnl"]) [data-testid="stLayoutWrapper"],
-[data-testid="stColumn"] [class*="st-key-pnl"] {{ height:100%; }}
-.ph {{ display:flex; justify-content:space-between; align-items:baseline; border-bottom:1px solid var(--line);
-  padding-bottom:6px; margin-bottom:8px; }}
-.ph .t {{ font-family:var(--mono); font-size:12.5px; color:var(--amber); letter-spacing:.06em; text-transform:uppercase; font-weight:600; }}
-.ph .s {{ font-size:12px; color:var(--muted); }}
-.kpis {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; }}
-.kpi {{ background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 12px; }}
-.kpi .k {{ font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }}
-.kpi .v {{ font-family:var(--mono); font-size:24px; color:var(--text); font-weight:500; margin-top:2px; }}
-.kpi .d {{ font-family:var(--mono); font-size:12px; color:var(--muted); margin-top:2px; }}
-.kpi .d.good {{ color:var(--good); }} .kpi .d.bad {{ color:var(--bad); }}
-
-table.t {{ border-collapse:collapse; width:100%; font-size:13px; }}
-table.t th, table.t td {{ padding:6px 8px; border:0; border-bottom:1px solid var(--line); text-align:right;
-  white-space:nowrap; color:var(--text); }}
-table.t thead th {{ font-size:11px; color:var(--muted); font-weight:500; text-transform:uppercase; letter-spacing:.05em;
-  border-bottom:1px solid #39424C; }}
-table.t th[scope=row], table.t thead th.l, table.t td.l {{ text-align:left; }}
-table.t th[scope=row] {{ font-weight:500; }}
-table.t td.n {{ font-family:var(--mono); }}
-table.t tr.hl th, table.t tr.hl td {{ background:#1B1610; }}
-table.t tr.hl th[scope=row] {{ box-shadow: inset 3px 0 0 var(--accent); }}
-.wrap {{ overflow-x:auto; }}
-.ok {{ color:var(--good); font-family:var(--mono); }} .no {{ color:var(--bad); font-family:var(--mono); }}
-.tag {{ display:inline-block; border-radius:4px; padding:1px 7px; font-family:var(--mono); font-size:12px; font-weight:600; }}
-.tag.ok {{ background:#123224; color:var(--good); }} .tag.no {{ background:#3A1614; color:var(--bad); }}
-.wbar {{ display:flex; align-items:center; gap:6px; justify-content:flex-end; }}
-.wbar i {{ display:inline-block; height:8px; background:var(--amber); border-radius:2px; opacity:.85; }}
-.muted {{ color:var(--muted); font-size:12px; line-height:1.5; }}
-dl.kv {{ display:grid; grid-template-columns:max-content 1fr; gap:4px 14px; margin:0; font-size:13px; padding:0 !important; }}
-dl.kv dt {{ color:var(--muted); }} dl.kv dd {{ margin:0; font-family:var(--mono); color:var(--text); }}
-.stSlider label p, .stRadio label p {{ font-family:var(--mono) !important; font-size:12px !important; color:var(--muted) !important; }}
-@media (max-width:640px) {{ .block-container {{ padding:.75rem .75rem 2rem; }} .cell {{ padding:5px 10px; }} }}
-</style>
-"""
 
 
 def esc(value):
     return html.escape(str(value))
 
 
-def ph(title, sub=""):
-    return f'<div class="ph"><span class="t">{esc(title)}</span><span class="s">{esc(sub)}</span></div>'
+def mix_text(weights):
+    return " / ".join(f"{w:.0f}" for w in weights) if weights else None
 
 
-def mark(passed):
-    return '<span class="tag ok">&#10003; PASS</span>' if passed else '<span class="tag no">&#10005; FAIL</span>'
+def mandate_pill(passed):
+    return ("pass", "PASS") if passed else ("fail", "FAIL")
 
 
-def mix_text(weights, tickers):
-    return " / ".join(f"{t} {w:.0f}" for t, w in zip(tickers, weights))
+def case_pill(weights):
+    return ("pass", "MIX") if weights else ("fail", "STOP")
+
+
+def weight_cell(ticker, w):
+    """Local helper: a small horizontal weight bar in the fixed asset colour, then the number (0 dp)."""
+    colour = ui.ASSET_COLORS.get(ticker, T["data2"])
+    return (f'<div style="display:flex;align-items:center;gap:6px;justify-content:flex-end;white-space:nowrap">'
+            f'<i style="display:inline-block;height:8px;width:{w * 0.5:.0f}px;background:{colour};border-radius:2px">'
+            f'</i>{w:.0f}</div>')
+
+
+def check_cell(value, passed):
+    """Local helper: a mandate-rule value with a pass/fail glyph in the status colour (small text only)."""
+    word = "pass" if passed else "fail"
+    return (f'<span style="white-space:nowrap"><span style="color:var(--{word})" aria-label="{word}">'
+            f'{"✓" if passed else "✕"}</span> {value:.2f}</span>')
+
+
+def corr_table(tickers, corr):
+    """Local helper: correlation matrix as a ui ruled table, cells shaded blue by correlation (rgba(91,155,240, c*0.45))."""
+    head = '<th class="l"></th>' + "".join(f"<th>{esc(t)}</th>" for t in tickers)
+    body = "".join(
+        f'<tr><td class="l nowrap">{esc(a)}</td>' + "".join(
+            f'<td class="nowrap" style="background:rgba(91,155,240,{max(c, 0) * 0.45:.2f})">{c:.2f}</td>' for c in row)
+        + "</tr>" for a, row in zip(tickers, corr))
+    st.html(f'<div class="ui"><div class="wrap"><table class="t"><thead><tr>{head}</tr></thead>'
+            f'<tbody>{body}</tbody></table></div></div>')
+
+
+def statements():
+    import integration  # lazy: the reserve page only needs the two required statements
+    return integration.STATEMENTS
 
 
 @st.cache_data(show_spinner=False)
@@ -126,25 +76,17 @@ def compute(inputs_items):
     return analysis.build(dict(inputs_items))
 
 
-def dark(chart, height):
-    return (chart.properties(height=height).configure_view(strokeWidth=0)
-            .configure(background="transparent", font="Geist, Segoe UI, sans-serif")
-            .configure_axis(labelColor=MUTED, titleColor=MUTED, titleFontWeight="normal", gridColor="#1E252C",
-                            domainColor=LINE, tickColor=LINE, labelFontSize=11, titleFontSize=11)
-            .configure_legend(labelColor=TEXT, titleColor=MUTED))
+# ---------------------------------------------------------------- inputs (sidebar = the what-if controls)
 
-
-# ---------------------------------------------------------------- inputs (sidebar = the command line)
-
-st.set_page_config(page_title="Reserve Terminal", layout="wide", initial_sidebar_state="expanded")
-st.html(STYLE)
+st.set_page_config(page_title="Reserve · Capstone", layout="wide", initial_sidebar_state="expanded")
+ui.inject()
 
 with st.sidebar:
-    st.markdown("**WHAT-IF**")
-    st.caption("Every control reruns the engine.")
-    if st.button("Reset to base case", width="stretch"):
+    st.markdown("**What-if**")
+    if st.button("Reset to base", width="stretch"):
         for key in ("erp", "real", "cap", "maxw", "reserve", "window", "cost"):
             st.session_state.pop(key, None)
+    st.caption("Every control reruns the engine.")
     erp = st.slider("Equity risk premium %", 3.0, 7.0, BASE["erp"], 0.05, key="erp",
                     help="Judgment. VT expected return = 10-year Treasury + this premium.")
     real = st.slider("Real target over CPI %", 3.0, 5.0, BASE["real_return_target"], 0.05, key="real")
@@ -161,67 +103,97 @@ result, tickers = built["base"], built["base"]["tickers"]
 m, ports = result["mandate"], result["portfolios"]
 best = ports.get("Constrained portfolio")
 stopped = sum(1 for r in built["stress"] if not r["weights"])
+n_stress = len(built["stress"])
+decision_date = ui.fmt_date(BASE["decision_date"])
+price_span = f"{ui.fmt_date(result['price_dates'][0])} to {ui.fmt_date(result['price_dates'][1])}"
+cpi_label = f"{pd.Timestamp(result['cpi_month']):%b %Y}"
+stop_erp, stop_cpi = analysis.pct(built["erp_floor"], 2), analysis.pct(built["inflation_ceiling"])
 
-# ---------------------------------------------------------------- status bar (always visible)
+# ---------------------------------------------------------------- masthead, verdict, strip
 
-status = ("PASS", "good") if best else ("NO MIX", "bad")
-cells = [("As of", BASE["decision_date"], ""), (f"CPI y/y ({datetime.date.fromisoformat(result['cpi_month']):%b})", f"{result['inflation']:.2f}%", ""),
-         ("Objective", f"{m['objective']:.2f}%", ""), ("Vol cap", f"{m['vol_cap']:.1f}%", ""),
-         ("Status", status[0], status[1]), ("Action", analysis.COMMITTEE_ACTION_SHORT, ""),
-         ("Mix BIL/IEF/LQD/VT", " / ".join(f"{w:.0f}" for w in best["weights"]) if best else "none", ""),
-         ("Stress stops", f"{stopped}/{len(built['stress'])}", "bad" if stopped else "good"),
-         ("Stop if", f"ERP<{analysis.pct(built['erp_floor'], 2)} CPI>{analysis.pct(built['inflation_ceiling'])}", "")]
-st.html('<div class="bar"><div class="brand">RESERVE&nbsp;&lt;GO&gt;</div>'
-        + "".join(f'<div class="cell"><span class="k">{esc(k)}</span><span class="v {c}">{esc(v)}</span></div>'
-                  for k, v, c in cells) + "</div>"
-        '<div class="disclaimer">Foundation reserve portfolio · BIL / IEF / LQD / VT · Built with Claude Code '
-        '(Claude Opus 5.5); the analysis and the decision are Drew Scheiderer\'s. Education, not investment advice. '
-        f'Committee action: {esc(analysis.COMMITTEE_ACTION)}</div>')
+ui.masthead("FOUNDATION RESERVE · PROJECT 2", "Reserve",
+            "BIL / IEF / LQD / VT against CPI + 4% with a 10% volatility cap.",
+            meta=[("Decision date", decision_date), ("Prices", price_span),
+                  ("CPI", f"ALFRED vintage of {decision_date}, latest {cpi_label}"),
+                  ("Yields", f"FRED, {decision_date}")],
+            statements=statements())
+
+if best:
+    held = " / ".join(f"{t} {w:.0f}" for t, w in zip(tickers, best["weights"]) if w)
+    ui.verdict_banner(
+        f"MANDATE VERDICT · CPI + {inputs['real_return_target']:.2f}% · {m['vol_cap']:.1f}% VOL CAP",
+        f"A mix meets the mandate: {held}",
+        f"Expected return {best['expected_return']:.2f}% vs the {m['objective']:.2f}% objective; volatility "
+        f"{best['volatility']:.2f}% under the {m['vol_cap']:.1f}% cap. Committee action: {analysis.COMMITTEE_ACTION_SHORT}.",
+        "MEETS", "pass")
+else:
+    ui.verdict_banner(
+        f"MANDATE VERDICT · CPI + {inputs['real_return_target']:.2f}% · {m['vol_cap']:.1f}% VOL CAP",
+        "No mix meets the mandate at these inputs",
+        f"No long-only mix on the 5-point grid reaches the {m['objective']:.2f}% objective within the "
+        f"{m['vol_cap']:.1f}% volatility cap and the weight rules. The objective is not lowered.",
+        "NO MIX", "fail")
+
+ui.strip([
+    {"label": f"CPI y/y ({pd.Timestamp(result['cpi_month']):%b})", "value": f"{result['inflation']:.2f}%"},
+    {"label": "Objective", "value": f"{m['objective']:.2f}%", "note": "CPI + real target"},
+    {"label": "Vol cap", "value": f"{m['vol_cap']:.1f}%"},
+    {"label": "Mix BIL/IEF/LQD/VT", "value": mix_text(best["weights"]) if best else "None",
+     "status": None if best else "fail", "note": analysis.COMMITTEE_ACTION_SHORT if best else None},
+    {"label": "Stress stops", "value": f"{stopped}/{n_stress}", "status": "fail" if stopped else None},
+    {"label": "Stop levels", "value": f"ERP < {stop_erp}", "note": f"CPI > {stop_cpi}"},
+], asof=decision_date)
+
 if inputs != BASE:
-    changed = ", ".join(f"{k} {BASE[k]} → {v}" for k, v in inputs.items() if BASE[k] != v)
-    st.html(f'<div class="modified">WHAT-IF ACTIVE · {esc(changed)} · not the frozen result</div>')
+    ui.whatif_banner([f"{k} {BASE[k]} → {v}" for k, v in inputs.items() if BASE[k] != v])
 
-tab1, tab2, tab3, tab4, tab5 = st.tabs(["1 OVERVIEW", "2 MANDATE", "3 STRESS", "4 SIGNAL", "5 DATA"])
+tab1, tab2, tab3, tab4, tab5 = st.tabs(["Overview", "Mandate", "Stress", "CPI signal", "Data"])
 
-# ---------------------------------------------------------------- 1 overview
+# ---------------------------------------------------------------- overview
 with tab1:
     if best:
-        kpis = [("Expected return", f"{best['expected_return']:.2f}%",
-                 f"+{best['expected_return'] - m['objective']:.2f} vs objective", "good"),
-                ("Volatility", f"{best['volatility']:.2f}%", f"{m['vol_cap'] - best['volatility']:.2f} under cap", "good"),
-                ("BIL reserve", f"{best['weights'][tickers.index('BIL')]:.0f}%", f"min {m['reserve_min']:.0f}%", ""),
-                ("Max drawdown (hist.)", f"{best['history']['max_drawdown']:.1f}%", "60 months, monthly rebal.", ""),
-                ("Stress cases passing", f"{len(built['stress']) - stopped}/{len(built['stress'])}",
-                 f"{stopped} leave no mix", "bad" if stopped else "good")]
+        ui.kpi_row([
+            {"label": "Expected return", "value": f"{best['expected_return']:.2f}%",
+             "delta": f"{ui.fmt_pp(best['expected_return'] - m['objective'])} vs objective", "delta_status": "pass"},
+            {"label": "Volatility", "value": f"{best['volatility']:.2f}%",
+             "delta": f"{m['vol_cap'] - best['volatility']:.2f} pp under cap", "delta_status": "pass"},
+            {"label": "BIL reserve", "value": f"{best['weights'][tickers.index('BIL')]:.0f}%",
+             "context": f"min {m['reserve_min']:.0f}%"},
+            {"label": "Max drawdown (hist.)", "value": ui.fmt_pct(best["history"]["max_drawdown"], 1),
+             "context": "60 months, monthly rebal."},
+            {"label": "Stress cases passing", "value": f"{n_stress - stopped}/{n_stress}",
+             "delta": f"{stopped} leave no mix", "delta_status": "fail" if stopped else "pass"},
+        ])
     else:
-        kpis = [("Constrained portfolio", "NONE", "no mix meets every rule", "bad"),
-                ("Objective", f"{m['objective']:.2f}%", "CPI + target", ""),
-                ("Vol cap", f"{m['vol_cap']:.1f}%", "", "")]
-    st.html('<div class="kpis">' + "".join(
-        f'<div class="kpi"><div class="k">{esc(k)}</div><div class="v">{esc(v)}</div><div class="d {c}">{esc(d)}</div></div>'
-        for k, v, d, c in kpis) + "</div>")
+        ui.kpi_row([
+            {"label": "Constrained portfolio", "value": "None", "delta": "no mix meets every rule", "delta_status": "fail"},
+            {"label": "Objective", "value": f"{m['objective']:.2f}%", "context": "CPI + target"},
+            {"label": "Vol cap", "value": f"{m['vol_cap']:.1f}%"},
+        ])
 
-    with st.container(key="pnl_compare"):
+    with ui.panel("compare", "Portfolio monitor", "Weights %, returns % a year", asof=decision_date):
         order = [n for n in ("Constrained portfolio", "Benchmark 60/40 VT/LQD", "Equal weight") if n in ports]
-        head = "".join(f'<th>{t} %</th>' for t in tickers)
+        cols = ([{"key": "name", "label": "Portfolio", "align": "left", "kind": "html"}]
+                + [{"key": t, "label": f"{t} %", "kind": "html"} for t in tickers]
+                + [{"key": "er", "label": "Exp. ret %"}, {"key": "vol", "label": "Vol %"},
+                   {"key": "hr", "label": "Hist. ret %"}, {"key": "dd", "label": "Max DD %"},
+                   {"key": "ok", "label": "Mandate", "kind": "pill"}])
         rows = []
         for name in order:
             p = ports[name]
-            weights = "".join(f'<td class="n"><div class="wbar"><i style="width:{w * 0.5:.0f}px"></i>{w:.0f}</div></td>'
-                              for w in p["weights"])
-            why = "" if not p["failed"] else f'<div class="muted">{esc("; ".join(p["failed"]))}</div>'
-            rows.append(f'<tr class="{"hl" if name == "Constrained portfolio" else ""}"><th scope="row">{esc(name)}{why}</th>'
-                        f'{weights}<td class="n">{p["expected_return"]:.2f}</td><td class="n">{p["volatility"]:.2f}</td>'
-                        f'<td class="n">{p["history"]["annual_return"]:.2f}</td><td class="n">{p["history"]["max_drawdown"]:.1f}</td>'
-                        f'<td>{mark(not p["failed"])}</td></tr>')
-        st.html(ph("Portfolio monitor", "weights %, returns % a year") +
-                f'<div class="wrap"><table class="t"><thead><tr><th class="l">Portfolio</th>{head}<th>Exp. ret</th>'
-                f'<th>Vol</th><th>Hist. ret</th><th>Max DD</th><th>Mandate</th></tr></thead>'
-                f'<tbody>{"".join(rows)}</tbody></table></div>'
-                '<p class="muted" style="margin-top:8px">Exp. ret: yields known on the decision date, net of '
-                'expense ratios. Hist.: 60 months, monthly rebalanced; history, not a forecast.</p>')
+            why = f'<div class="ui-note">{esc("; ".join(p["failed"]))}</div>' if p["failed"] else ""
+            rows.append({"name": f'<span style="font-weight:500">{esc(name)}</span>{why}',
+                         **{t: weight_cell(t, w) for t, w in zip(tickers, p["weights"])},
+                         "er": f"{p['expected_return']:.2f}", "vol": f"{p['volatility']:.2f}",
+                         "hr": f"{p['history']['annual_return']:.2f}", "dd": ui.fmt_pct(p["history"]["max_drawdown"], 1).rstrip("%"),
+                         "ok": mandate_pill(not p["failed"])})
+        ui.table(cols, rows, highlight=order.index("Constrained portfolio") if "Constrained portfolio" in order else None)
+        ui.note("Exp. ret: yields known on the decision date, net of expense ratios. Hist.: 60 months, monthly "
+                "rebalanced; history, not a forecast.")
+
     left, right = st.columns([1.5, 1])
-    with left, st.container(key="pnl_chart"):
+    with left, ui.panel("chart", "Only the constrained mix sits above the objective and inside the cap",
+                        "Expected return vs volatility, % a year"):
         pts = [{"name": t, "kind": "fund", "vol": v, "ret": r}
                for t, v, r in zip(tickers, result["vols"], result["expected_returns"])]
         pts += [{"name": n.replace(" VT/LQD", "").replace(" portfolio", ""),
@@ -231,174 +203,177 @@ with tab1:
         x = alt.X("vol:Q", title="Volatility % a year", scale=alt.Scale(zero=True))
         y = alt.Y("ret:Q", title="Expected return % a year", scale=alt.Scale(zero=False))
         base_chart = alt.Chart(df)
-        colour = alt.Color("kind:N", legend=None, scale=alt.Scale(domain=["constrained", "baseline", "fund"],
-                                                                  range=[ACCENT, TEXT, MUTED]))
+        kinds = ["constrained", "baseline", "fund"]
+        colour = alt.Color("kind:N", legend=None, scale=alt.Scale(domain=kinds, range=[T["data1"], T["data2"], T["data2"]]))
+        label_colour = alt.Color("kind:N", legend=None, scale=alt.Scale(domain=kinds, range=[T["text"], T["text2"], T["text2"]]))
         tip = [alt.Tooltip("name:N", title="Name"), alt.Tooltip("ret:Q", title="Exp. return %", format=".2f"),
                alt.Tooltip("vol:Q", title="Volatility %", format=".2f")]
         layers = [
-            base_chart.mark_rule(color="#4A545F", strokeWidth=1).encode(x=alt.datum(m["vol_cap"])),
-            base_chart.mark_rule(color="#4A545F", strokeWidth=1).encode(y=alt.datum(m["objective"])),
-            base_chart.mark_text(align="left", dx=4, baseline="top", fontSize=10.5, color=MUTED).encode(
-                x=alt.datum(m["vol_cap"]), y=alt.value(4), text=alt.value(f"CAP {m['vol_cap']:.1f}")),
-            base_chart.mark_text(align="left", dx=4, dy=-7, fontSize=10.5, color=MUTED).encode(
-                y=alt.datum(m["objective"]), x=alt.value(4), text=alt.value(f"OBJ {m['objective']:.2f}")),
-            base_chart.mark_point(size=90, filled=True, opacity=1, stroke=PANEL, strokeWidth=2).encode(
+            base_chart.mark_rule(color=T["accent"], strokeWidth=1).encode(x=alt.datum(m["vol_cap"])),
+            base_chart.mark_rule(color=T["accent"], strokeWidth=1).encode(y=alt.datum(m["objective"])),
+            base_chart.mark_text(align="left", dx=4, baseline="top", color=T["accent"]).encode(
+                x=alt.datum(m["vol_cap"]), y=alt.value(4), text=alt.value(f"Vol cap {m['vol_cap']:.1f}%")),
+            base_chart.mark_text(align="left", dx=4, dy=-7, color=T["accent"]).encode(
+                y=alt.datum(m["objective"]), x=alt.value(4), text=alt.value(f"Objective {m['objective']:.2f}%")),
+            base_chart.mark_point(size=90, filled=True, opacity=1, stroke=T["surface"], strokeWidth=2).encode(
                 x=x, y=y, color=colour, shape=alt.Shape("kind:N", legend=None, scale=alt.Scale(
-                    domain=["constrained", "baseline", "fund"], range=["circle", "circle", "diamond"])), tooltip=tip),
-            base_chart.mark_text(align="left", dx=8, dy=-7, fontSize=11, color=TEXT).encode(x=x, y=y, text="name:N"),
+                    domain=kinds, range=["circle", "circle", "diamond"])), tooltip=tip),
+            base_chart.mark_text(align="left", dx=8, dy=-7).encode(x=x, y=y, text="name:N", color=label_colour),
         ]
-        st.html(ph("Risk / return", "pass = above OBJ, left of CAP"))
-        st.altair_chart(dark(alt.layer(*layers), 300), width="stretch", theme=None)
-    with right, st.container(key="pnl_decision"):
+        ui.chart(alt.layer(*layers), 300)
+        ui.note(f"Pass = above the objective and left of the cap. Source: investment engine; yields and CPI as known "
+                f"on {decision_date}; volatility from monthly returns {price_span}.")
+    with right, ui.panel("decision", "Decision panel", "For the committee"):
         rng = built["range"]
-        span = ("".join(f"<dt>{t}</dt><dd>{lo:.0f}% – {hi:.0f}%</dd>" for t, (lo, hi) in rng.items())
-                if rng else "<dt>Range</dt><dd>none: no case has a mix</dd>")
-        st.html(ph("Decision panel", "for the committee") +
-                f'<dl class="kv"><dt>Action</dt><dd>{esc(analysis.COMMITTEE_ACTION_SHORT)}</dd>{span}'
-                f'<dt>Stop if</dt><dd>ERP below {analysis.pct(built["erp_floor"])}</dd>'
-                f'<dt>Stop if</dt><dd>CPI y/y above {analysis.pct(built["inflation_ceiling"])}</dd>'
-                f'<dt>Watch (suggested)</dt><dd>each CPI release; 10y yield; realized vol; BIL after rebalance</dd></dl>'
-                '<p class="muted" style="margin-top:10px">Range: lowest and highest weight across the base case and '
-                'every stress case that still has a mix.</p>')
+        pairs = [("Action", analysis.COMMITTEE_ACTION_SHORT)]
+        pairs += ([(t, f"{lo:.0f}% – {hi:.0f}%") for t, (lo, hi) in rng.items()] if rng
+                  else [("Range", "none: no case has a mix")])
+        pairs += [("Stop if", f"ERP below {analysis.pct(built['erp_floor'])}"),
+                  ("Stop if", f"CPI y/y above {analysis.pct(built['inflation_ceiling'])}"),
+                  ("Watch (suggested)", "each CPI release; 10y yield; realized vol; BIL after rebalance")]
+        ui.kv(pairs)
+        ui.paragraph(f"Committee action: {analysis.COMMITTEE_ACTION}", muted=True)
+        ui.note("Range: lowest and highest weight across the base case and every stress case that still has a mix.")
 
-# ---------------------------------------------------------------- 2 mandate
+# ---------------------------------------------------------------- mandate
 with tab2:
     left, right = st.columns([1.5, 1])
-    with left, st.container(key="pnl_rules"):
+    with left, ui.panel("rules", "Mandate check", "Values in percent"):
         names = list(ports)
         short = {"Equal weight": "Equal", "Benchmark 60/40 VT/LQD": "60/40", "Constrained portfolio": "Constrained"}
-        head = "".join(f"<th>{short[n]}</th>" for n in names)
+        cols = ([{"key": "rule", "label": "Rule", "align": "left"},
+                 {"key": "limit", "label": "Limit", "align": "left", "kind": "html"}]
+                + [{"key": n, "label": short.get(n, n), "kind": "html"} for n in names])
         rows = []
         for i, (rule, _, limit, _) in enumerate(ports[names[0]]["checks"]):
-            cells_html = []
+            row = {"rule": rule, "limit": esc(limit)}
             for n in names:
                 _, value, _, passed = ports[n]["checks"][i]
-                cells_html.append(f'<td class="n"><span class="{"ok" if passed else "no"}">{"&#10003;" if passed else "&#10005;"}'
-                                  f'</span> {value:.2f}</td>')
-            rows.append(f'<tr><th scope="row">{esc(rule)}</th><td class="n l">{esc(limit)}</td>{"".join(cells_html)}</tr>')
-        verdicts = "".join(f"<td>{mark(not ports[n]['failed'])}</td>" for n in names)
-        st.html(ph("Mandate check", "values in percent") +
-                f'<div class="wrap"><table class="t"><thead><tr><th class="l">Rule</th><th class="l">Limit</th>{head}</tr></thead>'
-                f'<tbody>{"".join(rows)}<tr><th scope="row">Verdict</th><td></td>{verdicts}</tr></tbody></table></div>')
-    with right, st.container(key="pnl_mandate"):
-        st.html(ph("Mandate", "foundation reserve") +
-                f'<dl class="kv"><dt>Objective</dt><dd>CPI as known + {inputs["real_return_target"]:.2f}% = {m["objective"]:.2f}%</dd>'
-                f'<dt>Risk measure</dt><dd>annual volatility ≤ {m["vol_cap"]:.1f}%</dd>'
-                f'<dt>Reserve</dt><dd>BIL ≥ {m["reserve_min"]:.0f}% (12 months of payouts)</dd>'
-                f'<dt>Concentration</dt><dd>any fund ≤ {m["max_weight"]:.0f}%</dd>'
-                '<dt>Benchmark</dt><dd>60% VT / 40% LQD</dd><dt>Style</dt><dd>long-only, 5-point grid</dd></dl>'
-                '<p class="muted" style="margin-top:10px">The search keeps the lowest-volatility mix that passes '
-                'every rule; if none does, the answer is "no mix", never a lower objective.</p>')
+                row[n] = check_cell(value, passed)
+            rows.append(row)
+        rows.append({"rule": "Verdict", "limit": "", **{n: ui.pill(*mandate_pill(not ports[n]["failed"])) for n in names}})
+        ui.table(cols, rows)
+    with right, ui.panel("mandate", "Mandate", "Foundation reserve"):
+        ui.kv([("Objective", f"CPI as known + {inputs['real_return_target']:.2f}% = {m['objective']:.2f}%"),
+               ("Risk measure", f"annual volatility ≤ {m['vol_cap']:.1f}%"),
+               ("Reserve", f"BIL ≥ {m['reserve_min']:.0f}% (12 months of payouts)"),
+               ("Concentration", f"any fund ≤ {m['max_weight']:.0f}%"),
+               ("Benchmark", "60% VT / 40% LQD"), ("Style", "long-only, 5-point grid")])
+        ui.paragraph('The search keeps the lowest-volatility mix that passes every rule; if none does, the answer '
+                     'is "no mix", never a lower objective.', muted=True)
 
-# ---------------------------------------------------------------- 3 stress
+# ---------------------------------------------------------------- stress
 with tab3:
     left, right = st.columns([2.4, 1])
-    with left, st.container(key="pnl_stress"):
-        rows = []
-        for r in built["stress"]:
-            res = ('<span class="tag ok">&#10003; MIX</span>' if r["weights"] else '<span class="tag no">&#10005; STOP</span>')
-            mix = " / ".join(f"{w:.0f}" for w in r["weights"]) if r["weights"] else "none"
-            moved = "" if r["largest_change"] is None else f'{r["largest_change"]:.0f}'
-            rows.append(f'<tr><td class="l muted">{esc(r["group"])}</td><th scope="row">{esc(r["label"])}</th>'
-                        f'<td>{res}</td><td class="n">{esc(mix)}</td><td class="n">{moved}</td></tr>')
-        st.html(ph("Stress run", f"one change at a time · {stopped} of {len(built['stress'])} stop the process") +
-                '<div class="wrap"><table class="t"><thead><tr><th class="l">Group</th><th class="l">Change</th>'
-                '<th>Result</th><th>Mix BIL/IEF/LQD/VT</th><th>Move pts</th></tr></thead>'
-                f'<tbody>{"".join(rows)}</tbody></table></div>')
-    with right, st.container(key="pnl_range"):
+    with left, ui.panel("stress", "Stress run", f"One change at a time · {stopped} of {n_stress} stop the process"):
+        ui.table([{"key": "group", "label": "Group", "align": "left", "kind": "src"},
+                  {"key": "label", "label": "Change", "align": "left"},
+                  {"key": "res", "label": "Result", "kind": "pill"},
+                  {"key": "mix", "label": "Mix BIL/IEF/LQD/VT"},
+                  {"key": "moved", "label": "Move pts"}],
+                 [{"group": r["group"], "label": r["label"], "res": case_pill(r["weights"]),
+                   "mix": mix_text(r["weights"]) or "none",
+                   "moved": None if r["largest_change"] is None else f"{r['largest_change']:.0f}"}
+                  for r in built["stress"]])
+    with right, ui.panel("range", "Allocation range and stop", "Across cases with a mix"):
         rng = built["range"]
-        items = ("".join(f"<dt>{t}</dt><dd>{lo:.0f}% – {hi:.0f}%</dd>" for t, (lo, hi) in rng.items())
-                 if rng else "<dt>Range</dt><dd>none</dd>")
-        st.html(ph("Allocation range & stop", "across cases with a mix") +
-                f'<dl class="kv">{items}<dt>Stop if</dt><dd>ERP below {analysis.pct(built["erp_floor"])}</dd>'
-                f'<dt>Stop if</dt><dd>CPI y/y above {analysis.pct(built["inflation_ceiling"])}</dd>'
-                f'<dt>CPI now</dt><dd>{result["inflation"]:.2f}%</dd></dl>'
-                '<p class="muted" style="margin-top:10px">Move the sliders in the sidebar to test any other case; the '
-                'status bar updates with every change.</p>')
+        pairs = [(t, f"{lo:.0f}% – {hi:.0f}%") for t, (lo, hi) in rng.items()] if rng else [("Range", "none")]
+        pairs += [("Stop if", f"ERP below {analysis.pct(built['erp_floor'])}"),
+                  ("Stop if", f"CPI y/y above {analysis.pct(built['inflation_ceiling'])}"),
+                  ("CPI now", f"{result['inflation']:.2f}%")]
+        ui.kv(pairs)
+        ui.note("Move the sliders in the sidebar to test any other case; the strip updates with every change.")
 
-    with st.container(key="pnl_erp"):
-        rows = []
-        for r in built["erp_ladder"]:
-            tag = ('<span class="tag ok">&#10003; MIX</span>' if r["weights"] else '<span class="tag no">&#10005; STOP</span>')
-            mix = " / ".join(f"{w:.0f}" for w in r["weights"]) if r["weights"] else "none"
-            vol = f'{r["volatility"]:.2f}' if r["volatility"] is not None else ""
-            base_row = ' class="hl"' if abs(r["erp"] - inputs["erp"]) < 1e-9 else ""
-            rows.append(f'<tr{base_row}><th scope="row">{r["erp"]:.2f}%</th><td>{tag}</td><td class="n">{mix}</td>'
-                        f'<td class="n">{vol}</td></tr>')
-        st.html(ph("Equity risk premium range", "the load-bearing judgment, its own range") +
-                '<div class="wrap"><table class="t"><thead><tr><th class="l">ERP</th><th>Result</th>'
-                f'<th>Mix BIL/IEF/LQD/VT</th><th>Vol %</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>')
+    with ui.panel("erp", "Equity risk premium range", "The load-bearing judgment, its own range"):
+        ladder = built["erp_ladder"]
+        current = [i for i, r in enumerate(ladder) if abs(r["erp"] - inputs["erp"]) < 1e-9]
+        ui.table([{"key": "erp", "label": "ERP", "align": "left"},
+                  {"key": "res", "label": "Result", "kind": "pill"},
+                  {"key": "mix", "label": "Mix BIL/IEF/LQD/VT"},
+                  {"key": "vol", "label": "Vol %"}],
+                 [{"erp": f"{r['erp']:.2f}%", "res": case_pill(r["weights"]), "mix": mix_text(r["weights"]) or "none",
+                   "vol": None if r["volatility"] is None else f"{r['volatility']:.2f}"} for r in ladder],
+                 highlight=current)
 
-    with st.container(key="pnl_regime"):
+    with ui.panel("regime", "Risk regime check", "Why the base mix holds two funds · not a stress case"):
         reg = built["regime"]
         rmix = reg["portfolios"].get("Constrained portfolio")
         pairs = [("IEF", "VT"), ("LQD", "VT"), ("IEF", "LQD")]
-        rows = "".join(f'<tr><th scope="row">{a}-{b}</th>'
-                       f'<td class="n">{result["corr"][tickers.index(a)][tickers.index(b)]:.2f}</td>'
-                       f'<td class="n">{reg["corr"][tickers.index(a)][tickers.index(b)]:.2f}</td></tr>' for a, b in pairs)
-        base_mix = " / ".join(f"{w:.0f}" for w in best["weights"]) if best else "none"
-        base_vol = f"{best['volatility']:.2f}%" if best else "n/a"
-        reg_text = " / ".join(f"{w:.0f}" for w in rmix["weights"]) if rmix else "none"
-        reg_vol = f"{rmix['volatility']:.2f}%" if rmix else "n/a"
-        st.html(ph("Risk regime check", "why the base mix holds two funds · not a stress case") +
-                '<div class="wrap"><table class="t"><thead><tr><th class="l">Correlation</th>'
-                f'<th>{result["price_dates"][0][:4]}-{result["price_dates"][1][:4]} (base)</th>'
-                f'<th>{built["regime_dates"][0][:4]}-{built["regime_dates"][1][:4]}</th></tr></thead><tbody>{rows}'
-                f'<tr class="hl"><th scope="row">Mix BIL/IEF/LQD/VT</th><td class="n">{base_mix}</td>'
-                f'<td class="n">{reg_text}</td></tr>'
-                f'<tr><th scope="row">Volatility</th><td class="n">{base_vol}</td><td class="n">{reg_vol}</td></tr>'
-                '</tbody></table></div>'
-                '<p class="muted" style="margin-top:8px">Since 2021 bonds have moved with stocks, so they add risk '
-                'without enough return and the search drops them. With the decade before the rate shock, '
-                'Treasuries hedge stocks and enter the mix. Same funds, same expected returns, same mandate.</p>')
+        rows = [{"k": f"{a}-{b}", "base": f"{result['corr'][tickers.index(a)][tickers.index(b)]:.2f}",
+                 "reg": f"{reg['corr'][tickers.index(a)][tickers.index(b)]:.2f}"} for a, b in pairs]
+        rows.append({"k": "Mix BIL/IEF/LQD/VT", "base": mix_text(best["weights"]) if best else "none",
+                     "reg": mix_text(rmix["weights"]) if rmix else "none"})
+        rows.append({"k": "Volatility", "base": f"{best['volatility']:.2f}%" if best else None,
+                     "reg": f"{rmix['volatility']:.2f}%" if rmix else None})
+        ui.table([{"key": "k", "label": "Correlation", "align": "left"},
+                  {"key": "base", "label": f"{result['price_dates'][0][:4]}-{result['price_dates'][1][:4]} (base)"},
+                  {"key": "reg", "label": f"{built['regime_dates'][0][:4]}-{built['regime_dates'][1][:4]}"}],
+                 rows, highlight=len(pairs))
+        ui.paragraph("Since 2021 bonds have moved with stocks, so they add risk without enough return and the search "
+                     "drops them. With the decade before the rate shock, Treasuries hedge stocks and enter the mix. "
+                     "Same funds, same expected returns, same mandate.", muted=True)
 
-# ---------------------------------------------------------------- 4 signal
+# ---------------------------------------------------------------- CPI signal
 with tab4:
     data = engine.load_data(inputs)
     series = engine.cpi_inflation_series(data["cpi_rows"])
     left, right = st.columns([1.5, 1])
-    with left, st.container(key="pnl_cpi"):
+    ceiling_val = built["inflation_ceiling"]
+    title = (f"CPI inflation is {series[-1][1]:.2f}%, below the {analysis.pct(ceiling_val)} stop level"
+             if ceiling_val is not None and series and series[-1][1] < ceiling_val
+             else f"CPI inflation as known on {decision_date}")
+    with left, ui.panel("cpi", title, "CPI y/y %, ALFRED vintage of the decision date", asof=decision_date):
         sdf = pd.DataFrame(series, columns=["month", "inflation"])
-        line = alt.Chart(sdf).mark_line(color=AMBER, strokeWidth=2).encode(
-            x=alt.X("month:T", title=None), y=alt.Y("inflation:Q", title="CPI y/y %", scale=alt.Scale(zero=False)),
-            tooltip=[alt.Tooltip("month:T", title="Month", format="%Y-%m"),
-                     alt.Tooltip("inflation:Q", title="CPI y/y %", format=".2f")])
-        last = alt.Chart(sdf.tail(1)).mark_point(filled=True, size=70, color=AMBER, stroke=PANEL, strokeWidth=2).encode(
-            x="month:T", y="inflation:Q")
-        ceiling = alt.Chart(sdf).mark_rule(color=BAD, strokeWidth=1).encode(y=alt.datum(built["inflation_ceiling"] or 0))
-        st.html(ph("CPI inflation, as known on " + BASE["decision_date"], "ALFRED vintage · red line = stop level"))
-        st.altair_chart(dark(alt.layer(line, last, ceiling), 260), width="stretch", theme=None)
-    with right, st.container(key="pnl_card"):
-        st.html(ph("Data card", "CPIAUCSL") +
-                '<dl class="kv"><dt>Source</dt><dd>BLS via FRED / ALFRED</dd><dt>Measure</dt><dd>CPI-U, all items, SA</dd>'
-                '<dt>Units</dt><dd>index, 1982–84 = 100</dd>'
-                f'<dt>Latest known</dt><dd>{esc(result["cpi_month"][:7])} → {result["inflation"]:.2f}% y/y</dd>'
-                '<dt>Lag</dt><dd>~2 weeks after month end</dd><dt>Revisions</dt><dd>SA factors, each February, 5 years</dd>'
-                '<dt>Gap</dt><dd>2025-10 never published</dd><dt>Rule</dt><dd>later vintage refused</dd></dl>')
+        x = alt.X("month:T", title=None)
+        y = alt.Y("inflation:Q", title="CPI y/y %", scale=alt.Scale(zero=False))
+        line = alt.Chart(sdf).mark_line(color=T["data1"], strokeWidth=2).encode(
+            x=x, y=y, tooltip=[alt.Tooltip("month:T", title="Month", format="%Y-%m"),
+                               alt.Tooltip("inflation:Q", title="CPI y/y %", format=".2f")])
+        last_df = sdf.tail(1).assign(t=lambda d: d["inflation"].map(lambda v: f"{v:.2f}%"))
+        last = alt.Chart(last_df).mark_point(filled=True, size=70, color=T["data1"], stroke=T["surface"],
+                                             strokeWidth=2).encode(x="month:T", y="inflation:Q")
+        last_lbl = alt.Chart(last_df).mark_text(align="right", dx=-8, dy=12, color=T["text"]).encode(
+            x="month:T", y="inflation:Q", text="t:N")
+        layers = [line, last, last_lbl]
+        if ceiling_val is not None:
+            layers += [alt.Chart(sdf).mark_rule(color=T["accent"], strokeWidth=1).encode(y=alt.datum(ceiling_val)),
+                       alt.Chart(sdf).mark_text(align="left", dx=4, dy=-7, color=T["accent"]).encode(
+                           y=alt.datum(ceiling_val), x=alt.value(4),
+                           text=alt.value(f"Stop level {analysis.pct(ceiling_val)}"))]
+        ui.chart(alt.layer(*layers), 260)
+        ui.note(f"Brass line = CPI stop level. Source: BLS CPI-U (CPIAUCSL) via ALFRED, vintage of {decision_date}; "
+                f"latest month {cpi_label}.")
+    with right, ui.panel("card", "Data card", "CPIAUCSL"):
+        ui.kv([("Source", "BLS via FRED / ALFRED"), ("Measure", "CPI-U, all items, SA"),
+               ("Units", "index, 1982–84 = 100"),
+               ("Latest known", f"{result['cpi_month'][:7]} → {result['inflation']:.2f}% y/y"),
+               ("Lag", "~2 weeks after month end"), ("Revisions", "SA factors, each February, 5 years"),
+               ("Gap", "2025-10 never published"), ("Rule", "later vintage refused")])
 
-# ---------------------------------------------------------------- 5 data
+# ---------------------------------------------------------------- data
 with tab5:
     left, right = st.columns([1.2, 1])
-    with left, st.container(key="pnl_est"):
-        rows = "".join(f'<tr><th scope="row">{t}</th><td class="n">{r:.2f}</td><td class="n">{h:.2f}</td><td class="n">{v:.2f}</td></tr>'
-                       for t, r, h, v in zip(tickers, result["expected_returns"], result["historical_mean"], result["vols"]))
+    with left, ui.panel("est", "Estimates", "% a year", asof=decision_date):
+        ui.table([{"key": "t", "label": "Fund", "align": "left"}, {"key": "r", "label": "Expected"},
+                  {"key": "h", "label": "Hist. mean (not used)"}, {"key": "v", "label": "Volatility"}],
+                 [{"t": t, "r": f"{r:.2f}", "h": f"{h:.2f}", "v": f"{v:.2f}"}
+                  for t, r, h, v in zip(tickers, result["expected_returns"], result["historical_mean"], result["vols"])])
         rates = data["rates"]
-        st.html(ph("Estimates", "% a year") +
-                '<div class="wrap"><table class="t"><thead><tr><th class="l">Fund</th><th>Expected</th>'
-                f'<th>Hist. mean (not used)</th><th>Volatility</th></tr></thead><tbody>{rows}</tbody></table></div>'
-                f'<dl class="kv" style="margin-top:10px"><dt>BIL</dt><dd>3m bill {rates["DTB3"][1]:.2f}</dd>'
-                f'<dt>IEF</dt><dd>avg 7y {rates["DGS7"][1]:.2f} / 10y {rates["DGS10"][1]:.2f}</dd>'
-                f'<dt>LQD</dt><dd>IG yield {rates["BAMLC0A0CMEY"][1]:.2f}</dd>'
-                f'<dt>VT</dt><dd>10y {rates["DGS10"][1]:.2f} + ERP {inputs["erp"]:.2f}</dd>'
-                '<dt>Net of</dt><dd>expense ratios</dd></dl>')
-    with right, st.container(key="pnl_corr"):
-        corr = result["corr"]
-        cells_html = "".join(
-            f'<tr><th scope="row">{a}</th>' + "".join(
-                f'<td class="n" style="background:rgba(245,165,36,{max(c, 0) * 0.55:.2f})">{c:.2f}</td>' for c in row) + "</tr>"
-            for a, row in zip(tickers, corr))
-        st.html(ph("Correlation", f"{result['months']} monthly returns") +
-                f'<div class="wrap"><table class="t"><thead><tr><th class="l"></th>{"".join(f"<th>{t}</th>" for t in tickers)}'
-                f'</tr></thead><tbody>{cells_html}</tbody></table></div>'
-                '<p class="muted" style="margin-top:8px">Shade = correlation (amber, darker = higher). Sources: Yahoo '
-                'Finance prices; FRED/ALFRED yields and CPI, vintage of the decision date.</p>')
+        ui.kv([("BIL", f"3m bill {rates['DTB3'][1]:.2f}"),
+               ("IEF", f"avg 7y {rates['DGS7'][1]:.2f} / 10y {rates['DGS10'][1]:.2f}"),
+               ("LQD", f"IG yield {rates['BAMLC0A0CMEY'][1]:.2f}"),
+               ("VT", f"10y {rates['DGS10'][1]:.2f} + ERP {inputs['erp']:.2f}"),
+               ("Net of", "expense ratios")])
+    with right, ui.panel("corr", "Correlation", f"{result['months']} monthly returns"):
+        corr_table(tickers, result["corr"])
+        ui.note("Shade = correlation (blue, darker = higher). Sources: Yahoo Finance prices; FRED/ALFRED yields and "
+                "CPI, vintage of the decision date.")
+
+ui.status_bar([
+    ("Decision date", decision_date, None),
+    ("Prices", price_span, None),
+    ("CPI", f"ALFRED vintage {decision_date}", None),
+    ("Mandate", "MEETS" if best else "NO MIX", None if best else "fail"),
+    ("Stress stops", f"{stopped}/{n_stress}", "warn" if stopped else None),
+    ("What-if", "active" if inputs != BASE else "off (base)", "warn" if inputs != BASE else None),
+])

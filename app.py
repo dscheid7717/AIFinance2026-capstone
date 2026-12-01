@@ -2,154 +2,322 @@
 
 Run from the capstone folder:   streamlit run app.py
 
-  Committee      the integrated view: both decisions, the shared ERP, the link, the contradiction,
-                 the GenAI 10-Q monitoring and the committee recommendation (this file)
-  Corporate      Project 1's NVDA valuation page (corporate/app.py)
-  Investment     Project 2's foundation-reserve terminal (investment/app.py)
+  Committee        the integrated view (this file): the hurdle verdict, both decisions, the evidence
+                   behind them, what would change the view, and the checks
+  NVDA valuation   Project 1's NVDA valuation page (corporate/app.py)
+  Reserve          Project 2's foundation-reserve page (investment/app.py)
 
 The app computes no finance itself. Every number comes from integration.run(), which calls the two
-component engines; the frozen copy is output/integrated_visible_output.json.
+component engines; the frozen copy is output/integrated_visible_output.json. ui.py holds the design
+system (display only). A few display values are plain arithmetic on returned fields (the gap between
+two ERPs in percentage points, price divided by DCF value); each is labelled where it is shown.
 """
 
 import json
 
-import pandas as pd
 import streamlit as st
 
 import genai
 import integration
+import ui
 
-st.set_page_config(page_title="Capstone -- Integrated System", layout="wide")
+st.set_page_config(page_title="Committee · Capstone", layout="wide")
+ui.inject()
+
+BASE_ERP = integration.SHARED["equity_risk_premium_pct"]
 
 
-def _md(text):
-    return str(text).replace("$", r"\$")
-
-
-@st.cache_data(show_spinner="Running both engines...")
+@st.cache_data(show_spinner="Running both engines…")
 def _run(erp_pct, monitoring_stamp):
-    # monitoring_stamp is only a cache key: a new GenAI reading reruns the integration.
+    # monitoring_stamp is only a cache key: a new GenAI reading or filing reruns the integration.
     return integration.run({"equity_risk_premium_pct": erp_pct})
 
 
-def committee_page():
-    st.title("Integrated Financial Analysis System")
-    st.caption("NVIDIA valuation (corporate) + foundation reserve (investment) -> one committee decision")
-    for statement in integration.STATEMENTS:
-        st.info(statement)
+def _reset_erp():
+    st.session_state["erp_whatif"] = BASE_ERP
 
-    base_erp = integration.SHARED["equity_risk_premium_pct"]
-    erp = st.sidebar.slider("Shared equity risk premium (%)", 3.0, 7.0, base_erp, 0.05,
-                            help="One judgment, used by both engines. Base 5.00%.")
-    st.sidebar.caption("This slider moves the ERP for the integrated view only. The Corporate and Investment "
-                       "pages have their own what-if controls and start from the base inputs.")
-    # Cache key: a new GenAI reading or a newly fetched filing reruns the integration.
+
+def _monitoring_state(mon, rejected_runs):
+    """(status, pill text, basis) for the 10-Q row of the decision ledger."""
+    status = (mon or {}).get("status", "not run")
+    guard_line = f"Guard: {rejected_runs} earlier run{'s' if rejected_runs != 1 else ''} rejected, latest accepted." \
+        if rejected_runs else "Guard accepted the latest reading."
+    if status == "accepted":
+        trig = mon.get("triggers") or []
+        breached = [t for t in trig if t["status"] == "breached"]
+        weakened = [t for t in trig if t["status"] == "weakened"]
+        names = "; ".join(t["name"] for t in breached or weakened)
+        if breached:
+            return "fail", f"BREACHED ({len(breached)})", f"Breached: {names}. {guard_line}"
+        if weakened:
+            return "warn", f"WEAKENED ({len(weakened)})", f"Weakened: {names}. {guard_line}"
+        return "pass", "HOLDS", f"Every trigger holds. {guard_line}"
+    if status in ("rejected", "stale", "unverifiable"):
+        return ("fail" if status == "rejected" else "warn"), status.upper(), \
+            "; ".join((mon.get("guard") or {}).get("errors", [])) or "The saved reading changes nothing."
+    return "info", "NOT RUN", "No 10-Q reading yet. Run python genai.py --fetch, then --run."
+
+
+def committee_page():
+    # ------------------------------------------------------------------ sidebar: what-if only
+    st.sidebar.markdown("**What-if**")
+    st.sidebar.button("Reset to base", on_click=_reset_erp, width="stretch")
+    st.session_state.setdefault("erp_whatif", BASE_ERP)
+    erp = st.sidebar.slider("Shared ERP, both engines (%)", 3.0, 7.0, step=0.05, key="erp_whatif",
+                            help="One judgment used by both engines. Base 5.00%.")
+    st.sidebar.caption("Moves the shared equity risk premium for this page only. The NVDA valuation and "
+                       "Reserve pages have their own what-if controls and start from the base inputs.")
+
     stamp = tuple(f.stat().st_mtime if f.exists() else 0 for f in (genai.RECORD, genai.FILING_TEXT, genai.FILING_META))
     try:
         res = _run(erp, stamp)
     except integration.SharedInputError as error:
-        st.error(f"Integrated run refused: {error}")
+        ui.alert("fail", "Integrated run refused", str(error))
         st.stop()
-    if erp != base_erp:
-        st.warning(f"WHAT-IF ACTIVE: shared ERP {base_erp:.2f}% -> {erp:.2f}%. Not the frozen result.")
 
-    corp, built, link = res["corporate"], res["investment"], res["link"]
-    inv_mix = built["base"]["portfolios"].get("Constrained portfolio")
-    mon = res["monitoring"] or {}
-    c1, c2, c3, c4, c5 = st.columns(5)
-    c1.metric("Shared ERP", f"{erp:.2f}%")
+    corp, built, link, h = res["corporate"], res["investment"], res["link"], res["hurdle"]
+    cases = corp["cases"]
     decision = integration._corporate_decision(corp)
-    c2.metric("NVDA rule (base case)", decision["action"])
-    c3.metric("Reserve", "mix passes" if inv_mix else "NO MIX",
-              " / ".join(f"{w:.0f}" for w in inv_mix["weights"]) if inv_mix else None)
-    c4.metric("Contradiction", "FLAGGED" if res["contradiction"]["flagged"] else "none")
-    c5.metric("10-Q monitoring", mon.get("status", "not run"))
+    inv_mix = built["base"]["portfolios"].get("Constrained portfolio")
+    tickers = built["base"]["tickers"]
+    mon = res["monitoring"] or {}
+    filing = mon.get("filing") or {}
+    price = res["corp_inputs"]["price"]
+    price_date = ui.fmt_date(integration.corporate.MARKET["price_date"])
+    decision_date = ui.fmt_date(res["inv_inputs"]["decision_date"])
 
-    st.subheader("Committee recommendation")
-    rec = res["committee"]
-    if rec["action"]:
-        st.write(f"**Action:** {_md(rec['action'])}")
-        st.write(f"**System for decision use:** {rec['system_verdict']}")
-        st.write(f"**Committee ask:** {_md(rec['committee_ask'])}")
+    # ------------------------------------------------------------------ 1. masthead
+    meta = [("NVDA price", price_date), ("Reserve decision date", decision_date)]
+    if filing.get("filed"):
+        meta.append(("10-Q filed", ui.fmt_date(filing["filed"])))
+    meta.append(("Shared ERP", ui.fmt_pct(erp)))
+    ui.masthead("Investment committee", "Committee",
+                "NVIDIA initiation and the foundation reserve, tested against one shared equity risk premium.",
+                meta, integration.STATEMENTS)
+    if erp != BASE_ERP:
+        ui.whatif_banner([f"Shared ERP {ui.fmt_pct(BASE_ERP)} → {ui.fmt_pct(erp)}", "both engines rerun"])
+
+    # ------------------------------------------------------------------ 2. hurdle verdict
+    if h is None or h["meets"] is None:
+        ui.verdict_banner("Hurdle verdict · NVDA vs the reserve's ERP", "Hurdle not computed",
+                          " ".join(integration.hurdle_lines(h)).strip(), "NOT COMPUTED", "info")
     else:
-        st.write("Not yet recorded. The recommendation is Drew's and is written in docs/decision-memo.md.")
-
-    left, right = st.columns(2)
-    with left:
-        st.subheader("Corporate: NVDA")
-        cases = corp["cases"]
-        st.write(_md(f"Price **${res['corp_inputs']['price']:,.2f}** ({integration.corporate.MARKET['price_date']}); "
-                     f"cost of equity {corp['base']['cost_of_equity']:.2%}; WACC {corp['base']['wacc']:.2%}"))
-        st.table(pd.DataFrame({"case": [cases[k]["name"] for k in ("low", "base", "high")],
-                               "DCF value per share": [integration._money(cases[k]["value_per_share"]) for k in ("low", "base", "high")],
-                               "rule gives": [cases[k]["action"] for k in ("low", "base", "high")]}))
-        st.caption(_md(decision["reason"]))
-    with right:
-        st.subheader("Investment: foundation reserve")
-        st.write(f"Objective **{built['base']['mandate']['objective']:.2f}%** (CPI {built['base']['inflation']:.2f}% "
-                 f"+ {res['inv_inputs']['real_return_target']:.1f}%), volatility cap {built['base']['mandate']['vol_cap']:.1f}%")
-        if inv_mix:
-            st.table(pd.DataFrame({"fund": built["base"]["tickers"], "weight %": [f"{w:.0f}" for w in inv_mix["weights"]]}))
-            st.write(f"Expected {inv_mix['expected_return']:.2f}%, volatility {inv_mix['volatility']:.2f}%")
+        offered = h["offered_erp_pct"]
+        gap = None if offered is None else offered - h["hurdle_erp_pct"]   # display arithmetic: pp between two ERPs
+        offered_txt = ui.fmt_pct(offered) if offered is not None else "less than any positive ERP"
+        if h["meets"]:
+            headline = (f"NVDA meets the reserve's {ui.fmt_pct(h['hurdle_erp_pct'])} equity risk premium "
+                        f"at {ui.fmt_money(price)}.")
+            sub = (f"Its price implies {offered_txt}. It stays within the hurdle up to {ui.fmt_money(h['hurdle_price'])}, "
+                   f"{ui.fmt_delta(h['price_change_needed_pct'])} from today's price.")
         else:
-            st.error("No mix meets the mandate at this ERP.")
-        st.caption(f"Stop levels: ERP below {integration.investment.pct(built['erp_floor'])}; "
-                   f"CPI above {integration.investment.pct(built['inflation_ceiling'])}")
+            headline = (f"NVDA does not meet the reserve's {ui.fmt_pct(h['hurdle_erp_pct'])} equity risk premium "
+                        f"at {ui.fmt_money(price)}.")
+            short = f", {ui.fmt_pp(gap).lstrip(ui.MINUS)} short" if gap is not None else ""
+            sub = (f"Its price implies {offered_txt}{short}. It would meet the hurdle at "
+                   f"{ui.fmt_money(h['hurdle_price'])} or below, {ui.fmt_delta(h['price_change_needed_pct'])} "
+                   f"from today's price.")
+        ui.verdict_banner("Hurdle verdict · NVDA vs the reserve's ERP", headline, sub,
+                          "MEETS" if h["meets"] else "DOES NOT MEET", "pass" if h["meets"] else "fail")
 
-    st.subheader("The link: corporate output -> investment input")
-    if link["implied_erp_pct"] is not None:
-        at = link["investment_at_implied_erp"]
-        st.write(f"The ERP that makes NVDA's DCF value equal its price (beta {link['beta_held']:.3f} and the forecast "
-                 f"held) is **{link['implied_erp_pct']:.2f}%**, a cost of equity of {link['implied_cost_of_equity']:.2%}. "
-                 "Passed into the reserve's engine: "
-                 + ("**no mix meets the mandate**." if not at["feasible"]
-                    else " / ".join(f"{t} {w:.0f}" for t, w in at["weights_pct"].items()) + "."))
-    (st.error if res["contradiction"]["flagged"] else st.success)(_md(res["contradiction"]["text"]))
-
-    st.write("**ERP map:** both decisions at the shared ERP, the reserve's stop level and the market-implied ERP. "
-             "At the implied ERP the DCF value equals the price by construction.")
-    st.table(pd.DataFrame([{
-        "ERP %": f"{row['erp_pct']:.2f}",
-        "point": row["label"],
-        "NVDA value": "n/a" if row["corporate_value_per_share"] is None else f"${row['corporate_value_per_share']:,.2f}",
-        "NVDA rule": row["corporate_action"],
-        "reserve mix (BIL/IEF/LQD/VT)": " / ".join(f"{w:.0f}" for w in row["investment_weights_pct"].values())
-        if row["investment_weights_pct"] else "no mix"} for row in res["erp_map"]]))
-
-    st.subheader("Monitoring: GenAI reading of NVIDIA's latest 10-Q")
-    if mon.get("triggers"):
-        filing = mon.get("filing") or {}
-        st.write(f"Route **{mon.get('route')}**, model **{mon.get('model')}**, filing {filing.get('form')} for "
-                 f"{filing.get('period')} (filed {filing.get('filed')}). Every quote and number passed the guard.")
-        st.table(pd.DataFrame([{"trigger": t["name"], "status": t["status"].upper(), "detail": _md(t["detail"])}
-                               for t in mon["triggers"]]))
-        m = res["monitored_corporate"]
-        if m:
-            text = f"Corporate rule with the verified 10-Q facts: **{m['action']}**"
-            (st.error if m["escalate"] else st.write)(
-                text + (" -- a trigger is breached: rerun the valuation before acting." if m["escalate"] else ""))
-    elif mon.get("status") in ("rejected", "stale", "unverifiable"):
-        st.error(f"The last GenAI reading is {mon['status'].upper()} and changes nothing: "
-                 + "; ".join(mon.get("guard", {}).get("errors", [])))
+    # ------------------------------------------------------------------ 3. decision ledger
+    rejected_runs = len(list(integration.OUTPUT.glob("genai_run*_rejected_*.json")))
+    mon_status, mon_pill, mon_basis = _monitoring_state(mon, rejected_runs)
+    action = decision["action"]
+    action_status = "pass" if action == "INITIATE" else "fail" if action.startswith(("DO NOT", "REFUSED")) else "neutral"
+    flag = res["contradiction"]
+    if link["implied_erp_pct"] is not None and built["erp_floor"] is not None:
+        flag_basis = (f"NVDA's price implies {ui.fmt_pct(link['implied_erp_pct'])}; at that ERP the reserve "
+                      + ("has no passing mix" if not link["investment_at_implied_erp"]["feasible"] else "still has a passing mix")
+                      + f" (it needs at least {ui.fmt_pct(h['hurdle_erp_pct'] if h else built['erp_floor'])}).")
     else:
-        st.write(f"Status: {mon.get('status', 'not run')}. Run `python genai.py --fetch` then `python genai.py --run` "
-                 "(or the manual protocol) to add it.")
+        flag_basis = flag["text"]
+    rows = [
+        {"item": "NVDA initiation", "status": action_status, "pill_text": action,
+         "basis": ui.sentence(decision["reason"]) + ".", "source": "Corporate engine, base case"},
+        {"item": "Reserve allocation", "status": "pass" if inv_mix else "fail",
+         "pill_text": "MEETS MANDATE" if inv_mix else "NO MIX",
+         "basis": (" / ".join(f"{t} {w:.0f}" for t, w in zip(tickers, inv_mix["weights"]))
+                   + f"; expected {ui.fmt_pct(inv_mix['expected_return'])} vs objective "
+                     f"{ui.fmt_pct(built['base']['mandate']['objective'])}; volatility "
+                     f"{ui.fmt_pct(inv_mix['volatility'])} vs {ui.fmt_pct(built['base']['mandate']['vol_cap'], 1)} cap")
+         if inv_mix else "No mix meets the mandate at this ERP.",
+         "source": "Investment engine"},
+        {"item": "Cross-component contradiction", "status": "warn" if flag["flagged"] else "pass",
+         "pill_text": "FLAGGED" if flag["flagged"] else "NONE", "basis": flag_basis, "source": "Integration"},
+        {"item": "10-Q monitoring", "status": mon_status, "pill_text": mon_pill, "basis": mon_basis,
+         "source": "10-Q, GenAI, guard-verified" if mon.get("status") == "accepted" else "genai.py"},
+    ]
+    with ui.panel("ledger", "Decision ledger", "Where each decision stands at the shared ERP"):
+        ui.ledger(rows)
 
-    with st.expander("Shared-input checks and limitations"):
-        st.table(pd.DataFrame([c for c in res["checks"] if not c["check"].startswith("Corporate: ")]))
-        st.write(f"All checks passed (shared + corporate): **{res['all_checks_passed']}**")
+    # ------------------------------------------------------------------ 4. committee ask
+    rec = res["committee"]
+    with ui.panel("ask", "Committee recommendation", "Drew Scheiderer's, from docs/decision-memo.md"):
+        if rec["action"]:
+            ui.kv([("Action", rec["action"]), ("System for decision use", rec["system_verdict"]),
+                   ("Committee ask", rec["committee_ask"])])
+        else:
+            ui.paragraph("Recommendation not yet recorded. It is written in docs/decision-memo.md and "
+                         "entered in integration.COMMITTEE.", muted=True)
+
+    # ------------------------------------------------------------------ 5. tear-sheet strip
+    base_value = cases["base"]["value_per_share"]
+    cells = [{"label": "Price", "value": ui.fmt_money(price), "note": price_date},
+             {"label": "DCF value, base", "value": ui.fmt_money(base_value),
+              "note": f"low {ui.fmt_money(cases['low']['value_per_share'], 0)} · high {ui.fmt_money(cases['high']['value_per_share'], 0)}"},
+             {"label": "Price / DCF base", "value": ui.fmt_ratio(price / base_value) if base_value else ui.DASH}]
+    if h and h["meets"] is not None:
+        gap = None if h["offered_erp_pct"] is None else h["offered_erp_pct"] - h["hurdle_erp_pct"]
+        cells += [{"label": "Implied ERP", "value": ui.fmt_pct(h["offered_erp_pct"]), "note": f"at {ui.fmt_money(price)}"},
+                  {"label": "Required ERP", "value": ui.fmt_pct(h["hurdle_erp_pct"]), "note": "reserve break-even"},
+                  {"label": "Gap", "value": ui.fmt_pp(gap), "status": "pass" if h["meets"] else "fail",
+                   "note": "implied − required"},
+                  {"label": "Break-even price", "value": ui.fmt_money(h["hurdle_price"]),
+                   "note": f"{ui.fmt_delta(h['price_change_needed_pct'])} vs price"}]
+    ui.strip(cells)
+
+    # ------------------------------------------------------------------ 6. why: value curve + hurdle bar
+    ui.section("Why")
+    if h and h["meets"] is not None:
+        left, right = st.columns([3, 2], gap="small")
+        with left:
+            with ui.panel("curve", "NVDA's DCF value falls below its price at any ERP above "
+                                   + (ui.fmt_pct(h["offered_erp_pct"]) if h["offered_erp_pct"] is not None else "zero"),
+                          "DCF value per share, USD, against the equity risk premium (%)", source="Corporate engine"):
+                ui.chart(ui.value_curve_chart(res["value_curve"], price, h["hurdle_erp_pct"], h["value_at_hurdle"],
+                                              h["offered_erp_pct"]))
+                ui.note(f"Source: corporate DCF engine; NVDA close {price_date}. Beta "
+                        f"{link['beta_held']:.3f} and the forecast held at the base case.")
+        with right:
+            with ui.panel("hurdle", f"The price pays {ui.fmt_pct(h['offered_erp_pct'])}; "
+                                    f"the reserve needs {ui.fmt_pct(h['hurdle_erp_pct'])}",
+                          "Equity risk premium, %", source="Both engines"):
+                ui.hurdle_line(h["offered_erp_pct"], h["hurdle_erp_pct"])
+                ui.note("The reserve's break-even: the lowest ERP at which a mix still meets the mandate, solved "
+                        f"exactly (Project 2's 0.05-point grid rounds it up to {ui.fmt_pct(h.get('grid_stop_pct'))}). "
+                        "NVDA meets the hurdle only if its price pays at least that.")
+                ui.kv([("Price test", f"{ui.fmt_money(price)} vs {ui.fmt_money(h['hurdle_price'])} break-even price"),
+                       ("ERP test", f"{ui.fmt_pct(h['offered_erp_pct'])} vs {ui.fmt_pct(h['hurdle_erp_pct'])} required"),
+                       ("Both agree", "yes" if integration.hurdle_agrees(h) else "NO: see checks")])
+
+    # ------------------------------------------------------------------ 7. valuation range
+    valid = all(cases[k]["value_per_share"] is not None for k in ("low", "base", "high"))
+    if valid:
+        low, high = cases["low"]["value_per_share"], cases["high"]["value_per_share"]
+        where = ("above every DCF case" if price > high else "below every DCF case" if price < low
+                 else "inside the DCF range")
+        points = ([{"label": f"Value at reserve ERP ({ui.fmt_pct(h['hurdle_erp_pct'])})", "value": h["value_at_hurdle"]}]
+                  if h and h["value_at_hurdle"] is not None else [])
+        with ui.panel("range", f"The price sits {where}",
+                      "DCF value per share, USD: low, base and high cases", source="Corporate engine"):
+            ui.chart(ui.range_bar_chart([{"label": "DCF low – high", "low": low, "high": high, "base": base_value}],
+                                        points, price, None))
+            ui.note(f"Dashed line: price {ui.fmt_money(price)} ({price_date}). Blue dot: NVDA's DCF value at the "
+                    "reserve's break-even ERP. Cases from the corporate engine at the shared ERP.")
+
+    # ------------------------------------------------------------------ 8. reserve fit
+    with ui.panel("reserve", "Reserve fit at the shared ERP" if inv_mix else "No reserve mix meets the mandate",
+                  "BIL / IEF / LQD / VT against CPI + 4% and a 10% volatility cap", source="Investment engine"):
+        if inv_mix:
+            ui.weight_bar(dict(zip(tickers, inv_mix["weights"])))
+            m = built["base"]["mandate"]
+            ui.bullet("Expected return vs objective", inv_mix["expected_return"], m["objective"], better="higher",
+                      domain=(0, max(inv_mix["expected_return"], m["objective"]) * 1.3), target_label="objective")
+            ui.bullet("Volatility vs cap", inv_mix["volatility"], m["vol_cap"], better="lower",
+                      domain=(0, max(inv_mix["volatility"], m["vol_cap"]) * 1.3), target_label="cap")
+        else:
+            ui.paragraph("At this ERP no BIL / IEF / LQD / VT mix meets the mandate.", muted=True)
+        ui.note(f"Stop levels: ERP below {integration.investment.pct(built['erp_floor'])}; CPI above "
+                f"{integration.investment.pct(built['inflation_ceiling'])}. Objective = CPI "
+                f"{ui.fmt_pct(built['base']['inflation'])} + {res['inv_inputs']['real_return_target']:.1f}%.")
+
+    # ------------------------------------------------------------------ 9. reverse link + ERP map
+    with ui.panel("map", "Both decisions at each ERP that matters",
+                  "The shared ERP, the reserve's stop level and the ERP NVDA's price implies", source="Integration"):
+        if link["implied_erp_pct"] is not None:
+            at = link["investment_at_implied_erp"]
+            ui.paragraph(f"Reverse link: passing NVDA's implied {ui.fmt_pct(link['implied_erp_pct'])} into the reserve "
+                         "engine leaves " + ("no mix that meets the mandate." if not at["feasible"] else
+                                             " / ".join(f"{t} {w:.0f}" for t, w in at["weights_pct"].items()) + "."))
+        map_rows = [{"erp": ui.fmt_pct(r["erp_pct"]), "point": r["label"],
+                     "value": ui.fmt_money(r["corporate_value_per_share"]), "rule": r["corporate_action"],
+                     "mix": " / ".join(f"{w:.0f}" for w in r["investment_weights_pct"].values())
+                     if r["investment_weights_pct"] else "no mix"} for r in res["erp_map"]]
+        ui.table([{"key": "erp", "label": "ERP"}, {"key": "point", "label": "Point", "align": "left"},
+                  {"key": "value", "label": "NVDA value, USD"}, {"key": "rule", "label": "NVDA rule", "align": "left"},
+                  {"key": "mix", "label": "Reserve BIL / IEF / LQD / VT"}],
+                 map_rows, highlight={i for i, r in enumerate(res["erp_map"]) if r["label"] == "shared ERP"})
+
+    # ------------------------------------------------------------------ 10. what would change the view
+    trig_rows = []
+    if h and h["meets"] is not None:
+        trig_rows.append({"cond": "NVDA price at or below its break-even price at the reserve's ERP",
+                          "state": ("pass", "MET") if h["meets"] else ("fail", "NOT MET"),
+                          "detail": f"{ui.fmt_money(price)} vs {ui.fmt_money(h['hurdle_price'])} "
+                                    f"({ui.fmt_delta(h['price_change_needed_pct'])})", "source": "Market, both engines"})
+    if built["erp_floor"] is not None:
+        ok = erp >= built["erp_floor"]
+        trig_rows.append({"cond": "Shared ERP at or above the reserve's stop level (Project 2, 0.05 grid)",
+                          "state": ("pass", "HOLDS") if ok else ("fail", "BREACHED"),
+                          "detail": f"{ui.fmt_pct(erp)} vs {ui.fmt_pct(built['erp_floor'])}", "source": "Investment engine"})
+    if built["inflation_ceiling"] is not None:
+        ok = built["base"]["inflation"] <= built["inflation_ceiling"]
+        trig_rows.append({"cond": "CPI inflation at or below the reserve's ceiling",
+                          "state": ("pass", "HOLDS") if ok else ("fail", "BREACHED"),
+                          "detail": f"{ui.fmt_pct(built['base']['inflation'])} vs {ui.fmt_pct(built['inflation_ceiling'])}",
+                          "source": "ALFRED CPI vintage"})
+    for t in mon.get("triggers") or []:
+        st_map = {"holds": "pass", "weakened": "warn", "breached": "fail"}
+        trig_rows.append({"cond": t["name"], "state": (st_map.get(t["status"], "info"), t["status"].upper()),
+                          "detail": t["detail"], "source": "10-Q, GenAI, guard-verified"})
+    with ui.panel("triggers", "What would change the view", "Reversal triggers and where each one stands"):
+        ui.table([{"key": "cond", "label": "Condition", "align": "left"},
+                  {"key": "state", "label": "State", "align": "left", "kind": "pill"},
+                  {"key": "detail", "label": "Reading", "align": "left", "kind": "wrap"},
+                  {"key": "source", "label": "Source", "align": "left", "kind": "src"}], trig_rows)
+        if mon.get("triggers"):
+            ui.note(f"10-Q reading: route {mon.get('route')} · model {mon.get('model')} · "
+                    f"{filing.get('form', '10-Q')} period {ui.fmt_date(filing.get('period'))} · filed "
+                    f"{ui.fmt_date(filing.get('filed'))} · accession {filing.get('accession', ui.DASH)}")
+        m = res["monitored_corporate"]
+        if m and m["escalate"]:
+            ui.alert("fail", "A 10-Q trigger is breached: rerun the valuation before acting",
+                     f"Corporate rule with the verified 10-Q facts: {m['action']}.")
+        elif m:
+            ui.note(f"Corporate rule with the verified 10-Q facts: {m['action']}.")
+        elif mon.get("status") in ("rejected", "stale", "unverifiable"):
+            ui.alert("warn", f"The last GenAI reading is {mon['status']} and changes nothing",
+                     "; ".join((mon.get("guard") or {}).get("errors", [])))
+
+    # ------------------------------------------------------------------ 11. checks and limitations
+    shown = [c for c in res["checks"] if not c["check"].startswith("Corporate: ")]
+    passed = sum(c["passed"] for c in res["checks"])
+    with st.expander(f"Checks and limitations · {passed}/{len(res['checks'])} pass", icon=":material/fact_check:"):
+        ui.table([{"key": "check", "label": "Cross-component check", "align": "left"},
+                  {"key": "state", "label": "Result", "align": "left", "kind": "pill"},
+                  {"key": "detail", "label": "Detail", "align": "left", "kind": "wrap"}],
+                 [{"check": c["check"], "state": ("pass", "PASS") if c["passed"] else ("fail", "FAIL"),
+                   "detail": c["detail"]} for c in shown])
+        ui.note(f"All checks pass (shared and corporate): {'yes' if res['all_checks_passed'] else 'NO'}.")
         if integration.FROZEN.exists():
             frozen = json.loads(integration.FROZEN.read_text(encoding="utf-8"))
-            st.caption(f"Frozen output: {integration.FROZEN.relative_to(integration.ROOT)} "
-                       f"(implied ERP {frozen['link']['implied_erp_pct']}%).")
-        st.write("Limitations: the implied ERP comes from one stock's price with beta and forecast held fixed, so it is "
-                 "evidence about NVDA's pricing, not the market-wide ERP. The two components price on different days "
-                 "(2026-10-14 and 2026-10-30).")
+            ui.note(f"Frozen output: {integration.FROZEN.relative_to(integration.ROOT).as_posix()} "
+                    f"(implied ERP {ui.fmt_pct(frozen['link']['implied_erp_pct'])}).")
+        ui.section("Limitations")
+        for text in integration.visible_output(res)["limitations"]:
+            ui.paragraph(text, muted=True)
+
+    # ------------------------------------------------------------------ 12. status bar
+    ui.status_bar([("NVDA price", price_date, None), ("Reserve", decision_date, None),
+                   ("10-Q", filing.get("accession", "not run"), None),
+                   ("Guard", (mon.get("status") or "not run"), "pass" if mon.get("status") == "accepted" else "warn"),
+                   ("Checks", f"{passed}/{len(res['checks'])}", "pass" if res["all_checks_passed"] else "fail")])
 
 
 pages = st.navigation([
     st.Page(committee_page, title="Committee", icon=":material/gavel:", default=True),
-    st.Page("corporate/app.py", title="Corporate: NVDA valuation", icon=":material/query_stats:", url_path="corporate"),
-    st.Page("investment/app.py", title="Investment: reserve", icon=":material/account_balance:", url_path="investment"),
-])
+    st.Page("corporate/app.py", title="NVDA valuation", icon=":material/query_stats:", url_path="corporate"),
+    st.Page("investment/app.py", title="Reserve", icon=":material/account_balance:", url_path="investment"),
+], position="top")
 pages.run()

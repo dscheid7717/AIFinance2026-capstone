@@ -130,7 +130,8 @@ class Link(unittest.TestCase):
 
     def test_erp_map_contains_shared_floor_and_implied(self):
         labels = [row["label"] for row in self.res["erp_map"]]
-        self.assertEqual(sorted(labels), sorted(["shared ERP", "reserve stop level", "implied by NVDA's price"]))
+        self.assertEqual(sorted(labels), sorted(["shared ERP", "reserve stop level (0.05 grid)",
+                                                 "reserve break-even (exact)", "implied by NVDA's price"]))
         points = [row["erp_pct"] for row in self.res["erp_map"]]
         self.assertEqual(points, sorted(points))
 
@@ -140,6 +141,105 @@ class Link(unittest.TestCase):
         self.assertIn("REFUSED", integration.report(res))
         self.assertEqual(integration.visible_output(res)["corporate"]["dcf_low_base_high_per_share"], [None] * 3)
         self.assertEqual(res["link"]["bound"], "refused")
+
+
+class Hurdle(unittest.TestCase):
+    """Investment output (the reserve's break-even ERP) -> corporate input (NVDA valued at that ERP)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.res = integration.run(monitoring=None)
+        cls.h = cls.res["hurdle"]
+
+    def test_hurdle_is_the_reserves_exact_break_even_passed_into_the_corporate_engine(self):
+        grid = self.res["investment"]["erp_floor"]
+        self.assertEqual(self.h["grid_stop_pct"], grid)
+        erp = self.h["hurdle_erp_pct"]
+        self.assertTrue(grid - 0.05 < erp <= grid)                     # inside the grid step below 4.85%
+        inv_in, data = self.res["inv_inputs"], engine.load_data(self.res["inv_inputs"])
+        self.assertTrue(integration.investment_at(inv_in, data, erp)["feasible"])
+        self.assertFalse(integration.investment_at(inv_in, data, erp - 1e-6)["feasible"])
+        value = corporate.value_per_share(corporate.apply_overrides(
+            self.res["corp_inputs"], {"equity_risk_premium": erp / 100}))
+        self.assertAlmostEqual(self.h["value_at_hurdle"], value, places=9)
+        row = next(r for r in self.res["erp_map"] if r["label"] == "reserve break-even (exact)")
+        self.assertAlmostEqual(self.h["value_at_hurdle"], row["corporate_value_per_share"], places=9)
+
+    def test_break_even_price_is_a_fixed_point(self):
+        # The WACC weights equity at the market price, so the break-even price P solves P = value(P).
+        hp = self.h["hurdle_price"]
+        at_hp = corporate.value_per_share(corporate.apply_overrides(
+            self.res["corp_inputs"], {"equity_risk_premium": self.h["hurdle_erp_pct"] / 100, "price": hp}))
+        self.assertAlmostEqual(at_hp, hp, places=6)
+        corp_in = self.res["corp_inputs"]
+        self.assertTrue(integration.hurdle(dict(corp_in, price=hp - 0.01), self.h["hurdle_erp_pct"])["meets"])
+        self.assertFalse(integration.hurdle(dict(corp_in, price=hp + 0.01), self.h["hurdle_erp_pct"])["meets"])
+
+    def test_price_between_true_break_even_and_grid_point_is_consistent(self):
+        # Review finding: at a price implying ~4.84% the grid hurdle said NO while the reserve kept a mix.
+        res = integration.run(corp_overrides={"price": 81.28}, monitoring=None)
+        h = res["hurdle"]
+        self.assertTrue(h["meets"])
+        self.assertTrue(res["link"]["investment_at_implied_erp"]["feasible"])
+        self.assertTrue(res["all_checks_passed"])
+
+    def test_grid_floor_at_the_bottom_of_the_grid_is_solved_below_it(self):
+        # Review finding: with a 1% real target the grid's first point (3%) already passes.
+        res = integration.run(inv_overrides={"real_return_target": 1.0}, monitoring=None)
+        h = res["hurdle"]
+        self.assertLess(h["hurdle_erp_pct"], 3.0)
+        self.assertEqual(h["meets"], res["link"]["investment_at_implied_erp"]["feasible"])
+        self.assertTrue(res["all_checks_passed"])
+
+    def test_check_catches_a_hurdle_that_contradicts_the_reserve_engine(self):
+        self.assertFalse(integration.hurdle_agrees(dict(self.h, reserve_feasible_at_offered=True)))
+
+    def test_base_case_nvda_does_not_meet_the_reserves_erp(self):
+        self.assertFalse(self.h["meets"])
+        self.assertLess(self.h["offered_erp_pct"], self.h["hurdle_erp_pct"])
+        self.assertAlmostEqual(self.h["price_change_needed_pct"],
+                               (self.h["hurdle_price"] / self.h["price"] - 1) * 100, places=9)
+        self.assertLess(self.h["price_change_needed_pct"], 0)
+
+    def test_two_way_check_is_recorded_and_passes(self):
+        check = next(c for c in self.res["checks"] if c["check"].startswith("Hurdle test agrees"))
+        self.assertTrue(check["passed"])
+        self.assertTrue(self.res["all_checks_passed"])
+
+    def test_a_low_enough_price_meets_the_hurdle(self):
+        res = integration.run(corp_overrides={"price": 50.0}, monitoring=None)
+        h = res["hurdle"]
+        self.assertTrue(h["meets"])
+        self.assertGreaterEqual(h["offered_erp_pct"], h["hurdle_erp_pct"])
+        self.assertGreater(h["price_change_needed_pct"], 0)
+        self.assertTrue(integration.hurdle_agrees(h))
+        self.assertIn("NVDA MEETS", integration.report(res))
+
+    def test_price_exactly_at_the_hurdle_price_meets_it(self):
+        corp_in = dict(self.res["corp_inputs"], price=self.h["hurdle_price"] - 1e-6)
+        self.assertTrue(integration.hurdle(corp_in, self.h["hurdle_erp_pct"])["meets"])
+
+    def test_disagreement_between_the_two_tests_is_caught(self):
+        bad = dict(self.h, meets=True)                   # price test says yes, offered ERP says no
+        self.assertFalse(integration.hurdle_agrees(bad))
+        self.assertFalse(integration.hurdle_agrees(dict(self.h, meets=True, offered_erp_pct=None, offered_bound="below")))
+        self.assertTrue(integration.hurdle_agrees(dict(self.h, meets=False, offered_erp_pct=None, offered_bound="below")))
+
+    def test_no_stop_level_or_refused_model_reports_instead_of_crashing(self):
+        self.assertIsNone(integration.hurdle(self.res["corp_inputs"], None))
+        self.assertIn("no passing mix at any ERP", integration.hurdle_lines(None)[0])
+        res = integration.run(corp_overrides={"inject_fault": "opening_mapping_error"}, monitoring=None)
+        self.assertIsNone(res["hurdle"]["meets"])
+        self.assertIn("refused to value NVDA", integration.report(res))
+        self.assertIsNone(integration.visible_output(res)["hurdle"]["nvda_meets_the_reserve_erp"])
+
+    def test_value_curve_falls_as_the_erp_rises_and_crosses_the_price_at_the_offered_erp(self):
+        values = [p["value_per_share"] for p in self.res["value_curve"]]
+        self.assertEqual(values, sorted(values, reverse=True))
+        below = [p for p in self.res["value_curve"] if p["erp_pct"] <= self.h["offered_erp_pct"]]
+        above = [p for p in self.res["value_curve"] if p["erp_pct"] > self.h["offered_erp_pct"]]
+        self.assertTrue(all(p["value_per_share"] >= self.h["price"] for p in below))
+        self.assertTrue(all(p["value_per_share"] < self.h["price"] for p in above))
 
 
 class Monitoring(unittest.TestCase):

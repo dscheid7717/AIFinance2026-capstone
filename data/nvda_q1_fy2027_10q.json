@@ -1,0 +1,11 @@
+{
+  "form": "10-Q",
+  "accession": "0001045810-26-000052",
+  "filed": "2026-05-20",
+  "period": "2026-04-26",
+  "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000052/nvda-20260426.htm",
+  "downloaded_utc": "2026-12-01T22:10:27+00:00",
+  "text_sha256": "8b6b3d72bcdeb27f658092e56b06669f7603283cd9b213d579edb90f089796de",
+  "text_chars": 136703,
+  "purpose": "checking when the $0.4B H200 charge was recognized (Q1 vs Q2 FY2027); not read by the GenAI component"
+}

@@ -13,7 +13,7 @@
     "corporate_risk_free_pct": 5.19,
     "investment_10y_treasury_pct": 4.98
   },
-  "shared_input_checks": [
+  "cross_component_checks": [
     {
       "check": "Same ERP in both components after unit conversion",
       "passed": true,
@@ -28,6 +28,11 @@
       "check": "As-of dates within a month",
       "passed": true,
       "detail": "corporate 2026-10-14, investment 2026-10-30 (16 days)"
+    },
+    {
+      "check": "Hurdle test agrees three ways (price vs value at the hurdle; offered ERP vs hurdle ERP; reserve engine at the offered ERP)",
+      "passed": true,
+      "detail": "meets = False; offered ERP 1.15% vs break-even 4.80%; reserve has a mix at the offered ERP: False"
     }
   ],
   "corporate": {
@@ -63,6 +68,17 @@
     "inflation_ceiling_pct": 3.8173,
     "project2_committee_action": "Pilot the constrained portfolio with 20% of the reserve for 12 months, reviewed quarterly. Stop the pilot and return the sleeve to the current policy if CPI inflation exceeds 3.82% or my equity risk premium falls below 4.85%, since either leaves no mix that can satisfy the mandate. Reconsider adopting if it holds through 4 quarterly reviews with realized volatility under 10%."
   },
+  "hurdle": {
+    "what_passes": "investment ERP stop level -> corporate engine ERP input",
+    "hurdle_erp_pct": 4.8016,
+    "reserve_grid_stop_pct": 4.85,
+    "nvda_value_at_hurdle_per_share": 81.54,
+    "break_even_price": 81.76,
+    "price": 221.3,
+    "nvda_meets_the_reserve_erp": false,
+    "price_change_needed_pct": -63.05,
+    "erp_offered_by_price_pct": 1.1527
+  },
   "link": {
     "what_passes": "corporate implied ERP (from NVDA's price) -> investment engine ERP input",
     "implied_erp_pct": 1.1527,
@@ -91,8 +107,21 @@
       "corporate_value_per_share": 221.3
     },
     {
+      "erp_pct": 4.8016,
+      "label": "reserve break-even (exact)",
+      "investment_feasible": true,
+      "investment_weights_pct": {
+        "BIL": 30.0,
+        "IEF": 5.0,
+        "LQD": 0.0,
+        "VT": 65.0
+      },
+      "corporate_action": "WATCH/DEFER",
+      "corporate_value_per_share": 81.54
+    },
+    {
       "erp_pct": 4.85,
-      "label": "reserve stop level",
+      "label": "reserve stop level (0.05 grid)",
       "investment_feasible": true,
       "investment_weights_pct": {
         "BIL": 30.0,

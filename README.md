@@ -9,6 +9,12 @@
 **Status:** system built and frozen; the committee recommendation, the Locked Changed-Input Record and the
 videos are still to do.
 
+## Mission
+
+_Draft; wording is Drew's to finalize._ Give one investment committee a single, checked answer to two
+linked questions: whether NVIDIA's price pays the equity risk premium the foundation reserve needs, and how the
+reserve should be allocated. Every number is shown with its source, its date and the check behind it.
+
 ## The decision
 
 One investment committee, two linked questions:
@@ -27,9 +33,15 @@ not need to run code.
 
 ## How the two components connect
 
+- **The hurdle (investment output → corporate input), the Committee page's headline.** The reserve's
+  engine finds the lowest ERP at which it still has a mandate-passing mix, solved exactly: **4.80%**
+  (Project 2's 0.05-point grid rounds this up to its 4.85% stop level). The corporate engine values NVDA at
+  that ERP. NVDA "meets the reserve's ERP" only if its price is at or below that value. At $221.30 it does
+  not: its price offers an ERP of 1.15%, and its break-even price is **$81.76**, a 63.1% fall. The run checks
+  three ways of asking agree: price vs value, offered ERP vs 4.80%, and the reserve engine at the offered ERP.
 - **Shared input.** One equity risk premium (ERP, base 5%) feeds both engines: NVDA's CAPM cost of equity
   and VT's expected return. It is set once in `integration.py` and converted once (0.05 vs 5.0).
-- **The link (corporate output → investment input).** The corporate engine solves for the ERP that makes
+- **The reverse link (corporate output → investment input).** The corporate engine solves for the ERP that makes
   NVDA's DCF value equal its market price, with beta and the forecast held. That **implied ERP** is passed
   into the reserve's engine.
 - **Cross-component test.** The integrated run **stops** if the two sides disagree on the ERP after unit
@@ -49,10 +61,11 @@ not need to run code.
 | Item | Value |
 |---|---|
 | Shared ERP | 5.00% |
+| **Does NVDA meet the reserve's ERP?** | **No.** The reserve needs at least 4.80%; NVDA's break-even price at that ERP is $81.76 vs its $221.30 price (a 63.1% fall needed) |
 | NVDA (price $221.30) | DCF low / base / high **$49.19 / $78.83 / $114.63**; the decision rule gives WATCH/DEFER |
 | Reserve | BIL 35 / VT 65; expected 7.80% vs objective 7.72%; volatility 9.69% vs 10% cap |
 | ERP implied by NVDA's price (beta 2.216 held) | **1.15%** (cost of equity 7.74%) |
-| Reserve at the implied ERP | **no mix meets the mandate** (the reserve needs an ERP of at least 4.85%) |
+| Reserve at the implied ERP | **no mix meets the mandate** (the reserve needs an ERP of at least 4.80%; Project 2's grid stop level is 4.85%) |
 | Contradiction | **flagged**: both components rest on a 5% ERP that NVDA's market price does not support |
 
 ## Run it
@@ -79,8 +92,9 @@ python3 -m venv .venv
 .venv/bin/python -m streamlit run app.py
 ```
 
-The app opens at http://localhost:8501 with three pages: **Committee** (the integrated view),
-**Corporate: NVDA valuation** and **Investment: reserve**. Stop it with Ctrl+C. No key or `.env` is needed
+The app opens at http://localhost:8501 with three pages in the top bar: **Committee** (the integrated view:
+the hurdle verdict, a decision ledger, the evidence and the reversal triggers), **NVDA valuation** and
+**Reserve**. Start it from the capstone folder: the theme and fonts load from `.streamlit/config.toml` there. Stop it with Ctrl+C. No key or `.env` is needed
 to run the app. The GenAI reading (first accepted run 2026-12-01, `gpt-oss:120b`, Q2 FY2027 10-Q) is saved in `output/genai_monitoring.json`; the two earlier rejected runs are kept beside it.
 
 Other commands (on Windows, start each with `.venv\Scripts\python` instead of `python`):
@@ -90,7 +104,7 @@ Other commands (on Windows, start each with `.venv\Scripts\python` instead of `p
 | `python integration.py` | prints the integrated result (about one second) |
 | `python integration.py --set inv.vol_cap=9` | one changed input, printed but never frozen; prefixes `shared.`, `corp.`, `inv.` |
 | `python integration.py --freeze` | runs all four test suites, then rewrites `output/` only if they pass |
-| `python -m unittest test_integration test_genai -v` | 58 tests: shared inputs, the link, the contradiction, the monitoring rule, the AI guard |
+| `python -m unittest test_integration test_genai test_ui -v` | 77 tests: shared inputs, the hurdle, the reverse link, the contradiction, the monitoring rule, the AI guard, the display formatters |
 | `cd corporate; ..\.venv\Scripts\python -m unittest test_project -v` | Project 1's 27 tests (same for `investment`; on macOS/Linux use `../.venv/bin/python`) |
 | `python genai.py --fetch` | downloads NVIDIA's latest 10-Q from SEC EDGAR (needs `SEC_USER_AGENT` in `.env`) |
 | `python genai.py --run` | calls GenAI Studio on it and saves the guarded reading (needs `GENAI_STUDIO_API_KEY`) |
@@ -105,14 +119,15 @@ Copy `.env.example` to `.env` and fill in the values locally. `.env` is git-igno
 | Path | Contents |
 |---|---|
 | `app.py` | the combined Streamlit app; the Committee page, plus the two component pages |
-| `integration.py` | the shared ERP, the link, the shared-input checks, the contradiction, the monitoring rule, the frozen output |
+| `integration.py` | the shared ERP, the hurdle, the reverse link, the shared-input checks, the contradiction, the monitoring rule, the frozen output |
 | `genai.py` | the GenAI component: EDGAR download, prompt, GenAI Studio call, guard, trigger rules |
+| `ui.py`, `test_ui.py` | the design system all three pages share (colours, type, panels, tables, charts, number formats); display only, no finance |
 | `components.py` | loads the two components side by side (both name their engine `analysis.py`) |
 | `test_integration.py`, `test_genai.py` | capstone tests |
 | `corporate/` | Project 1: NVDA pro-forma, DCF, beta, comps, sensitivity, decision rule, app, 27 tests |
 | `investment/` | Project 2: reserve mandate, constrained search, stress runs, CPI signal, app, 27 tests |
 | `output/` | frozen integrated output and the GenAI reading |
-| `data/` | created by `genai.py --fetch`: the 10-Q text the GenAI component reads, with its EDGAR source |
+| `data/` | `nvda_latest_10q.*`: created by `genai.py --fetch`, the 10-Q text the GenAI component reads, with its EDGAR source; `nvda_q1_fy2027_10q.*`: the Q1 FY2027 10-Q, kept only to check when the H200 charge was recognized (the GenAI component does not read it) |
 | `docs/` | memo, validation and AI use, launch post, reuse log, video transcripts |
 | `project-submission-manifest.csv` | the submission manifest |
 
@@ -135,7 +150,7 @@ What was reused from Projects 1 and 2, and every change made to it, is in
   about how NVDA is priced, not an estimate of the market-wide ERP.
 - The components price on different days (2026-10-14 and 2026-10-30). The 10-year Treasury differs by
   21bp between them; the shared-input check allows 25bp.
-- Both decisions rest on the same 5% ERP judgment. The reserve has no passing mix below 4.85%.
+- Both decisions rest on the same 5% ERP judgment. The reserve has no passing mix below 4.80%.
 - NVDA's WACC rests almost entirely on beta (raw 2.216 vs Blume 1.815). The forecast opens on the
   January 2026 balance sheet.
 - The GenAI reading covers only the facts and triggers listed in `genai.py`.

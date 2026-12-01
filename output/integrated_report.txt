@@ -5,10 +5,11 @@ AI use: built with Claude Code (Claude Opus 5.5) for code, tests and document dr
 Education, not investment advice.
 As of: NVDA price 2026-10-14; reserve decision date 2026-10-30.
 
-SHARED-INPUT CHECKS (a failure stops the run)
+CROSS-COMPONENT CHECKS (a shared-input failure stops the run)
   [PASS] Same ERP in both components after unit conversion: corporate 0.0500 (decimal) = investment 5.00%
   [PASS] 10-year Treasury agrees within 25bp: corporate 5.19% (2026-10-14) vs investment 4.98% (2026-10-29); gap +0.21 points
   [PASS] As-of dates within a month: corporate 2026-10-14, investment 2026-10-30 (16 days)
+  [PASS] Hurdle test agrees three ways (price vs value at the hurdle; offered ERP vs hurdle ERP; reserve engine at the offered ERP): meets = False; offered ERP 1.15% vs break-even 4.80%; reserve has a mix at the offered ERP: False
 
 CORPORATE (NVDA), ERP 5.00%
   Price $221.30; cost of equity 16.27%; WACC 16.25%
@@ -20,7 +21,12 @@ INVESTMENT (foundation reserve), ERP 5.00%
   Constrained mix: BIL 35 / IEF 0 / LQD 0 / VT 65, expected 7.80%, volatility 9.69%
   Stop levels: ERP below 4.85%; CPI above 3.82%
 
-LINK -- corporate output passed to the investment engine
+HURDLE -- investment output passed to the corporate engine
+  The reserve needs an ERP of at least 4.80% (its break-even, solved exactly; Project 2's 0.05-point grid stop level is 4.85%).
+  NVDA's DCF value at that ERP: $81.54 per share at today's price $221.30; break-even price $81.76.
+  NVDA DOES NOT MEET the reserve's ERP: the price offers 1.15%; it would have to fall 63.1% to $81.76.
+
+REVERSE LINK -- corporate output passed to the investment engine
   ERP implied by NVDA's price (beta 2.216 held): 1.15% -> cost of equity 7.74%
   Reserve at that ERP: no mix meets the mandate
 
@@ -28,7 +34,8 @@ CONTRADICTION: FLAGGED -- NVDA's price implies an ERP of 1.15%. At that ERP the 
 
 ERP MAP (both decisions at each ERP)
   ERP  1.15% (implied by NVDA's price): NVDA value $221.30 -> BREAK-EVEN (value = price) | reserve: no mix meets the mandate
-  ERP  4.85% (reserve stop level): NVDA value $80.86 -> WATCH/DEFER | reserve: BIL 30 / IEF 5 / LQD 0 / VT 65
+  ERP  4.80% (reserve break-even (exact)): NVDA value $81.54 -> WATCH/DEFER | reserve: BIL 30 / IEF 5 / LQD 0 / VT 65
+  ERP  4.85% (reserve stop level (0.05 grid)): NVDA value $80.86 -> WATCH/DEFER | reserve: BIL 30 / IEF 5 / LQD 0 / VT 65
   ERP  5.00% (shared ERP): NVDA value $78.83 -> WATCH/DEFER | reserve: BIL 35 / IEF 0 / LQD 0 / VT 65
 
 MONITORING (GenAI reading of the latest 10-Q): accepted

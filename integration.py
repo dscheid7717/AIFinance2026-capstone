@@ -1,14 +1,19 @@
-"""Capstone integration layer: one shared input, one link, one cross-check, one monitoring rule.
+"""Capstone integration layer: one shared input, two links (the hurdle and the reverse link), cross-component checks, one monitoring rule.
 
 FIN 43900 Capstone -- Integrated Financial Analysis System. Author: Drew Scheiderer.
 Education, not investment advice.
 
 What joins the two reused components (neither component's code is changed by this file):
 
+  0. THE HURDLE (investment output -> corporate input). The investment engine's break-even ERP, the
+     lowest ERP at which the reserve still has a mandate-passing mix (solved exactly: 4.80%; Project 2's
+     0.05-point grid rounds it up to a 4.85% stop level), is passed to the corporate engine. NVDA "meets
+     the reserve's ERP" when its price is at or below its DCF value at that ERP, which is the same as its
+     price offering at least that ERP (see `hurdle`).
   1. SHARED INPUT. One equity risk premium (ERP) feeds both: the corporate component's CAPM cost of
      equity (as a decimal, 0.05) and the investment component's VT expected return (in percent,
      5.0). It is set once here and converted once, in `component_inputs`.
-  2. THE LINK (corporate output -> investment input). The corporate engine backs out the ERP that
+  2. THE REVERSE LINK (corporate output -> investment input). The corporate engine backs out the ERP that
      NVDA's market price implies (beta and the operating forecast held fixed). That ERP is passed
      into the investment engine to see whether the reserve still has a mandate-passing mix.
   3. CROSS-COMPONENT CHECKS. `shared_input_checks` stops the run if the shared inputs disagree
@@ -220,6 +225,88 @@ def contradiction(implied_erp_pct, inv_base_feasible, inv_at_implied, shared_erp
                                       "mandate-passing mix; no contradiction."}
 
 
+def reserve_breakeven_erp(inv_in, data, grid_stop_pct):
+    """The reserve's break-even ERP (percent), solved exactly: the lowest ERP with a mandate-passing mix.
+
+    Project 2 finds its stop level on a 0.05-point grid from 3% to 7%, so the true break-even lies in the
+    0.05 below that grid point; bisection on the investment engine's own feasibility finds it. Returns
+    (erp, bound): bound is None when solved, "none" when no grid ERP has a passing mix, "at_or_below" when
+    even a near-zero ERP has one (the reserve then needs no equity premium at all).
+    """
+    if grid_stop_pct is None:
+        return None, "none"
+    feasible = lambda erp: investment_at(inv_in, data, erp)["feasible"]
+    low = decimal_to_pct(ERP_SEARCH[0])
+    lo = grid_stop_pct - 0.05 if grid_stop_pct > 3.0 + 1e-9 else low
+    if lo <= low and feasible(low):
+        return low, "at_or_below"
+    hi = grid_stop_pct
+    for _ in range(30):                       # 0.05 / 2^30: far below any displayed precision
+        mid = (lo + hi) / 2
+        lo, hi = (lo, mid) if feasible(mid) else (mid, hi)
+    return hi, None
+
+
+def hurdle(corp_in, hurdle_erp_pct, implied_erp_pct=None, bound=None):
+    """Investment output -> corporate input: does NVDA offer the ERP the reserve needs?
+
+    The corporate engine values NVDA at the reserve's break-even ERP. NVDA meets the hurdle when its price
+    is at or below that value. Because value falls as the ERP rises, this is the same as the ERP implied by
+    the price being at least the hurdle; `run` checks the two agree, and that the reserve really has a
+    passing mix at the ERP the price offers.
+
+    The break-even price is solved as a fixed point: NVDA's WACC weights equity at its market price, so its
+    DCF value moves slightly with the price. hurdle_price is the price P with P = value(P) at the hurdle ERP.
+    """
+    if hurdle_erp_pct is None:
+        return None
+    price = corp_in["price"]
+    at = lambda p: corporate.value_per_share(corporate.apply_overrides(
+        corp_in, {"equity_risk_premium": pct_to_decimal(hurdle_erp_pct), "price": p}))
+    value = at(price)
+    result = {"hurdle_erp_pct": hurdle_erp_pct, "price": price, "value_at_hurdle": value, "hurdle_price": None,
+              "offered_erp_pct": implied_erp_pct, "offered_bound": bound,
+              "meets": None, "price_change_needed_pct": None}
+    if value is None:
+        return result
+    p = value
+    for _ in range(100):
+        nxt = at(p)
+        if nxt is None:
+            return result
+        if abs(nxt - p) < 1e-9:
+            break
+        p = nxt
+    result.update(hurdle_price=p, meets=price <= value, price_change_needed_pct=(p / price - 1.0) * 100.0)
+    return result
+
+
+def hurdle_agrees(h):
+    """Cross-check, three ways: price vs the value at the hurdle ERP; the ERP the price offers vs the hurdle
+    ERP; and the investment engine's own answer at the ERP the price offers. All must agree."""
+    if h is None or h["meets"] is None:
+        return None
+    if h["offered_erp_pct"] is not None:
+        erp_test = h["meets"] == (h["offered_erp_pct"] >= h["hurdle_erp_pct"] - 1e-9)
+    elif h["offered_bound"] == "below":   # no positive ERP reaches the price: it cannot meet a positive hurdle
+        erp_test = h["meets"] is False
+    elif h["offered_bound"] == "above":   # the price offers more than the search range: it meets the hurdle
+        erp_test = h["meets"] is True
+    else:
+        return None
+    reserve = h.get("reserve_feasible_at_offered")
+    return erp_test and (reserve is None or reserve == h["meets"])
+
+
+def value_curve(corp_in, erps_pct):
+    """NVDA's DCF value per share at each ERP (percent), everything else held: the hurdle chart's line."""
+    return [{"erp_pct": e, "value_per_share": corporate.value_per_share(
+        corporate.apply_overrides(corp_in, {"equity_risk_premium": pct_to_decimal(e)}))} for e in erps_pct]
+
+
+CURVE_ERPS_PCT = [round(0.5 + 0.25 * i, 2) for i in range(31)]     # 0.50% to 8.00%
+
+
 # --------------------------------------------------------------------------- monitoring (GenAI)
 
 def monitored_corporate_action(corp_in, comps, monitoring):
@@ -277,12 +364,28 @@ def run(shared=None, corp_overrides=None, inv_overrides=None, monitoring="file")
     flag = contradiction(implied_pct, inv_base["feasible"], inv_implied, shared["equity_risk_premium_pct"],
                          built["erp_floor"], bound)
 
+    breakeven, breakeven_bound = reserve_breakeven_erp(inv_in, data, built["erp_floor"])
+    hur = hurdle(corp_in, breakeven, implied_pct, bound)
+    if hur is not None:
+        hur.update(grid_stop_pct=built["erp_floor"], breakeven_bound=breakeven_bound,
+                   reserve_feasible_at_offered=None if inv_implied is None or bound == "above" else inv_implied["feasible"])
+    agrees = hurdle_agrees(hur)
+    if agrees is not None:
+        checks = checks + [_check("Hurdle test agrees three ways (price vs value at the hurdle; offered ERP vs hurdle "
+                                  "ERP; reserve engine at the offered ERP)", agrees,
+                                  f"meets = {hur['meets']}; offered ERP "
+                                  + (f"{implied_pct:.2f}%" if implied_pct is not None else f"out of range ({bound})")
+                                  + f" vs break-even {hur['hurdle_erp_pct']:.2f}%; reserve has a mix at the offered ERP: "
+                                  + str(hur["reserve_feasible_at_offered"]))]
+
     # The joint map: both decisions at the shared ERP, the investment stop level and the market-implied ERP.
     # At the implied ERP the DCF value equals the price by construction, so no rule action is shown there:
     # which side of the price a rounded ERP lands on would decide it, not the evidence.
     points = {shared["equity_risk_premium_pct"]: "shared ERP"}
     if built["erp_floor"] is not None:
-        points.setdefault(built["erp_floor"], "reserve stop level")
+        points.setdefault(built["erp_floor"], "reserve stop level (0.05 grid)")
+    if breakeven is not None and breakeven_bound is None:
+        points.setdefault(breakeven, "reserve break-even (exact)")
     if implied_pct is not None:
         points.setdefault(implied_pct, "implied by NVDA's price")
     erp_map = []
@@ -309,6 +412,7 @@ def run(shared=None, corp_overrides=None, inv_overrides=None, monitoring="file")
                  "implied_cost_of_equity": None if implied is None else corp_in["risk_free"] + corp_in["beta"] * implied,
                  "beta_held": corp_in["beta"], "investment_at_implied_erp": inv_implied,
                  "investment_erp_floor_pct": built["erp_floor"]},
+        "hurdle": hur, "value_curve": value_curve(corp_in, CURVE_ERPS_PCT),
         "contradiction": flag, "erp_map": erp_map,
         "monitoring": mon, "monitored_corporate": monitored,
         "checks": all_checks, "all_checks_passed": all(c["passed"] for c in all_checks),
@@ -349,7 +453,7 @@ def visible_output(res):
         "shared_inputs": {"equity_risk_premium_pct": res["shared"]["equity_risk_premium_pct"],
                           "corporate_risk_free_pct": round(decimal_to_pct(res["corp_inputs"]["risk_free"]), 4),
                           "investment_10y_treasury_pct": res["rates"]["DGS10"][1]},
-        "shared_input_checks": [c for c in res["checks"] if not c["check"].startswith("Corporate: ")],
+        "cross_component_checks": [c for c in res["checks"] if not c["check"].startswith("Corporate: ")],
         "corporate": {
             "decision": corporate.DECISION,
             "price": res["corp_inputs"]["price"],
@@ -369,6 +473,17 @@ def visible_output(res):
             "erp_floor_pct": built["erp_floor"],
             "inflation_ceiling_pct": None if built["inflation_ceiling"] is None else round(built["inflation_ceiling"], 4),
             "project2_committee_action": investment.COMMITTEE_ACTION,
+        },
+        "hurdle": None if res["hurdle"] is None else {
+            "what_passes": "investment ERP stop level -> corporate engine ERP input",
+            "hurdle_erp_pct": _round(res["hurdle"]["hurdle_erp_pct"], 4),
+            "reserve_grid_stop_pct": res["hurdle"].get("grid_stop_pct"),
+            "nvda_value_at_hurdle_per_share": _round(res["hurdle"]["value_at_hurdle"], 2),
+            "break_even_price": _round(res["hurdle"]["hurdle_price"], 2),
+            "price": res["hurdle"]["price"],
+            "nvda_meets_the_reserve_erp": res["hurdle"]["meets"],
+            "price_change_needed_pct": _round(res["hurdle"]["price_change_needed_pct"], 2),
+            "erp_offered_by_price_pct": _round(res["hurdle"]["offered_erp_pct"], 4),
         },
         "link": {
             "what_passes": "corporate implied ERP (from NVDA's price) -> investment engine ERP input",
@@ -409,7 +524,7 @@ def report(res):
     inv_mix = built["base"]["portfolios"].get("Constrained portfolio")
     lines = ["=" * 78, "CAPSTONE -- Integrated Financial Analysis System", "=" * 78, *STATEMENTS,
              f"As of: NVDA price {corporate.MARKET['price_date']}; reserve decision date {res['inv_inputs']['decision_date']}.",
-             "", "SHARED-INPUT CHECKS (a failure stops the run)"]
+             "", "CROSS-COMPONENT CHECKS (a shared-input failure stops the run)"]
     lines += [f"  [{'PASS' if c['passed'] else 'FAIL'}] {c['check']}: {c['detail']}"
               for c in res["checks"] if not c["check"].startswith("Corporate: ")]
     cases = corp["cases"]
@@ -425,7 +540,9 @@ def report(res):
                                        f", expected {inv_mix['expected_return']:.2f}%, volatility {inv_mix['volatility']:.2f}%"
                                        if inv_mix else "no mix meets the mandate"),
               f"  Stop levels: ERP below {investment.pct(built['erp_floor'])}; CPI above {investment.pct(built['inflation_ceiling'])}",
-              "", "LINK -- corporate output passed to the investment engine"]
+              "", "HURDLE -- investment output passed to the corporate engine"]
+    lines += hurdle_lines(res["hurdle"])
+    lines += ["", "REVERSE LINK -- corporate output passed to the investment engine"]
     if link["implied_erp_pct"] is not None:
         at = link["investment_at_implied_erp"]
         lines += [f"  ERP implied by NVDA's price (beta {link['beta_held']:.3f} held): {link['implied_erp_pct']:.2f}% "
@@ -458,11 +575,39 @@ def report(res):
     return "\n".join(lines)
 
 
+def hurdle_lines(h):
+    """The hurdle in plain words (report and app)."""
+    if h is None:
+        return ["  The reserve has no passing mix at any ERP on its 3-7% grid, so there is no hurdle to test NVDA against."]
+    if h.get("breakeven_bound") == "at_or_below":
+        lines = ["  The reserve has a passing mix even at a near-zero ERP: it needs no equity premium from NVDA."]
+    elif h.get("grid_stop_pct") is not None:
+        lines = [f"  The reserve needs an ERP of at least {h['hurdle_erp_pct']:.2f}% (its break-even, solved exactly; "
+                 f"Project 2's 0.05-point grid stop level is {h['grid_stop_pct']:.2f}%)."]
+    else:
+        lines = [f"  The reserve needs an ERP of at least {h['hurdle_erp_pct']:.2f}%."]
+    if h["meets"] is None:
+        return lines + ["  The corporate model refused to value NVDA at that ERP; the hurdle was not tested."]
+    lines.append(f"  NVDA's DCF value at that ERP: {_money(h['value_at_hurdle'])} per share at today's price "
+                 f"{_money(h['price'])}; break-even price {_money(h['hurdle_price'])}.")
+    top = decimal_to_pct(ERP_SEARCH[1])
+    offered = (f"{h['offered_erp_pct']:.2f}%" if h["offered_erp_pct"] is not None
+               else "less than any positive ERP" if h["offered_bound"] == "below"
+               else f"more than {top:.0f}%" if h["offered_bound"] == "above" else "an ERP that was not solved")
+    if h["meets"]:
+        lines.append(f"  NVDA MEETS the reserve's ERP: the price offers {offered}; it could rise "
+                     f"{h['price_change_needed_pct']:.1f}% to {_money(h['hurdle_price'])} and still meet it.")
+    else:
+        lines.append(f"  NVDA DOES NOT MEET the reserve's ERP: the price offers {offered}; it would have to fall "
+                     f"{-h['price_change_needed_pct']:.1f}% to {_money(h['hurdle_price'])}.")
+    return lines
+
+
 def freeze(res):
     if not res["all_checks_passed"]:
         raise SystemExit("Refusing to freeze: a check failed.")
     suites = [(ROOT / "corporate", "test_project"), (ROOT / "investment", "test_project"),
-              (ROOT, "test_integration"), (ROOT, "test_genai")]
+              (ROOT, "test_integration"), (ROOT, "test_genai"), (ROOT, "test_ui")]
     for folder, suite in suites:
         if subprocess.run([sys.executable, "-m", "unittest", suite, "-q"], cwd=folder).returncode != 0:
             raise SystemExit(f"Refusing to freeze: {suite} in {folder.name} failed.")

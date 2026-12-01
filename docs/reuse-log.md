@@ -28,6 +28,7 @@ own submissions. Both source repos are left unchanged; Project 2 is frozen throu
 | 2026-12-01 | `investment/app.py` | the status bar's CPI label takes its month from the data instead of the typed "(Sep)" | the label would have gone stale with new data |
 | 2026-12-01 | `investment/app.py`, `corporate/app.py` | `import analysis` replaced by `from components import ...` | both components name their engine `analysis.py`; the combined app needs both at once |
 | 2026-12-01 | `corporate/app.py` | AI-use statement added to the caption; "nvidia/" paths corrected to "corporate/" | capstone requirement 7; the folder was renamed in the copy |
+| 2026-12-01 | `corporate/app.py`, `investment/app.py` | restyled onto the shared design system in `ui.py`: masthead with both statements, verdict banner, tear-sheet strip, ruled tables with status pills, re-themed charts; Project 2's own CSS block and the Project 1 pandas Styler removed. Engine calls, inputs and every number unchanged | one consistent, more readable interface across the capstone's three pages |
 
 Check after the copy: `corporate` 27 tests OK, `investment` 27 tests OK, and `corporate/comps.py` runs.
 Check after the changes above: `corporate` 27 OK, `investment` 27 OK, `test_integration` + `test_genai`
