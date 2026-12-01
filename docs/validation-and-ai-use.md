@@ -141,5 +141,5 @@ _(Yours to write with AI off: the prediction, committed to GitHub before the run
 |---|---|---|---|---|
 | 2026-12-01 | Claude Code (Claude Opus 5.5) | Set up the capstone repo: copied the Project 1 and 2 code, repaired two import paths, wrote the README, document skeletons and reuse log | Reran both test suites (27 OK each); compared the copies with the source repos | accepted |
 | 2026-12-01 | Claude Code (Claude Opus 5.5) | Read the capstone spec and the repo; drafted a gap analysis and build plan (a multi-agent review pass removed a draft that pre-empted my Locked Record choice and my decision) | _(Drew: how you checked it)_ | _(Drew)_ |
-| 2026-12-01 | Claude Code (Claude Opus 5.5) | Wrote `integration.py`, `genai.py`, `components.py`, the combined `app.py`, 46 tests, three repairs to reused code, and drafts of the README and the factual sections of this file | _(Drew: hand checks above; your review of the code)_ | _(Drew)_ |
+| 2026-12-01 | Claude Code (Claude Opus 5.5) | Wrote `integration.py`, `genai.py`, `components.py`, the combined `app.py`, 58 tests, three repairs to reused code, and drafts of the README and the factual sections of this file | _(Drew: hand checks above; your review of the code)_ | _(Drew)_ |
 | _date_ | Purdue GenAI Studio _(model)_ | 10-Q reading in the system (`genai.call_genai`) | guard + your challenge case | _(Drew)_ |

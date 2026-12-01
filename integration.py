@@ -54,7 +54,7 @@ RF_TOLERANCE_PCT = 0.25        # the two 10-year yields may differ by at most 25
 MAX_DATE_GAP_DAYS = 31         # the two as-of dates may be at most a month apart
 ERP_SEARCH = (0.0001, 0.15)    # bracket for the implied-ERP solve, decimals
 
-# The committee recommendation is Drew's (docs/decision-memo.md). Left empty until he records it.
+# The committee recommendation is Drew's (docs/decision-memo.md). Left empty until Drew records it.
 COMMITTEE = {
     "action": None,            # the action, with its conditions
     "system_verdict": None,    # approve / revise / defer / reject the system for decision use
