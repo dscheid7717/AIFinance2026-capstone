@@ -1,0 +1,7 @@
+# Dark terminal theme matching app.py's tokens.
+[theme]
+base = "dark"
+primaryColor = "#F5A524"
+backgroundColor = "#0B0D10"
+secondaryBackgroundColor = "#12161B"
+textColor = "#E8E3D8"

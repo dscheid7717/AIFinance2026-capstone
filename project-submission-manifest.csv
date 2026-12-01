@@ -1,0 +1,12 @@
+item,required,location_or_url,title,duration_or_as_of,timestamp_index,access_checked,frozen_or_commit_id,notes
+repository,yes,,,,,,,
+ai_component,yes,,,,,,,"file and function of the GenAI Studio call"
+decision_memo,yes,,,,,,,docs/decision-memo.md
+validation_and_ai_use,yes,,,,,,,docs/validation-and-ai-use.md
+launch_post,yes,,,,,,,docs/launch-post.md
+video_1,yes,,,,,,,"how I built it with AI; 6:00 max"
+video_2,yes,,,,,,,"technical overview; 10:00 max"
+video_3,yes,,,,,,,"committee presentation, opens with the system live; 8:00 max"
+transcript_video_1,yes,,,,,,,docs/transcript-video-1.txt
+transcript_video_2,yes,,,,,,,docs/transcript-video-2.txt
+transcript_video_3,yes,,,,,,,docs/transcript-video-3.txt
