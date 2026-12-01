@@ -1,0 +1,81 @@
+{
+  "route": "api",
+  "model": "gpt-oss:120b",
+  "called_utc": "2026-12-01T21:36:49+00:00",
+  "filing": {
+    "form": "10-Q",
+    "accession": "0001045810-26-000075",
+    "filed": "2026-08-26",
+    "period": "2026-07-26",
+    "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000075/nvda-20260726.htm",
+    "downloaded_utc": "2026-12-01T21:35:38+00:00",
+    "text_sha256": "110a2951969578eaba7a217319cc8bd4b998cac39fb39ebe586c9605beb4d007",
+    "text_chars": 148450
+  },
+  "prompt_sha256": "e6a82ee4a39cf5f168e4f9375fe86135176943d48401e5681e93e7796b44bda7",
+  "raw_reply": "{\n  \"facts\": {\n    \"revenue_quarter\": {\n      \"value\": 96221,\n      \"quote\": \"Revenue $ 96,221 $ 46,743\"\n    },\n    \"revenue_prior_year_quarter\": {\n      \"value\": 46743,\n      \"quote\": \"Revenue $ 96,221 $ 46,743\"\n    },\n    \"gross_profit_quarter\": {\n      \"value\": 72142,\n      \"quote\": \"Gross profit 72,142 33,853\"\n    },\n    \"inventory\": {\n      \"value\": 31575,\n      \"quote\": \"Inventories 31,575 21,403\"\n    },\n    \"excess_purchase_obligations\": {\n      \"value\": 2138,\n      \"quote\": \"Excess inventory purchase obligations (2) 2,138 2,739\"\n    }\n  },\n  \"export_controls\": {\n    \"status\": \"weakened\",\n    \"quote\": \"The U.S. government, or USG, granted licenses that would allow us to ship small amounts of H200 products to specific China-based customers, but such sales were restricted by the PRC government, and we have been unable to sell all the products for which we have licenses.\",\n    \"reason\": \"New licensing restrictions on H200 shipments to China limit sales to less than 1% of data\u2011center revenue.\"\n  }\n}",
+  "parsed": {
+    "facts": {
+      "revenue_quarter": {
+        "value": 96221,
+        "quote": "Revenue $ 96,221 $ 46,743"
+      },
+      "revenue_prior_year_quarter": {
+        "value": 46743,
+        "quote": "Revenue $ 96,221 $ 46,743"
+      },
+      "gross_profit_quarter": {
+        "value": 72142,
+        "quote": "Gross profit 72,142 33,853"
+      },
+      "inventory": {
+        "value": 31575,
+        "quote": "Inventories 31,575 21,403"
+      },
+      "excess_purchase_obligations": {
+        "value": 2138,
+        "quote": "Excess inventory purchase obligations (2) 2,138 2,739"
+      }
+    },
+    "export_controls": {
+      "status": "weakened",
+      "quote": "The U.S. government, or USG, granted licenses that would allow us to ship small amounts of H200 products to specific China-based customers, but such sales were restricted by the PRC government, and we have been unable to sell all the products for which we have licenses.",
+      "reason": "New licensing restrictions on H200 shipments to China limit sales to less than 1% of data\u2011center revenue."
+    }
+  },
+  "guard": {
+    "passed": true,
+    "errors": []
+  },
+  "status": "accepted",
+  "triggers": [
+    {
+      "id": "revenue",
+      "name": "Quarterly revenue",
+      "status": "holds",
+      "escalate": false,
+      "detail": "96,221 vs 46,743 a year earlier and 96,221 in Q2 (breached if below a year earlier; weakened if below Q2; rerun if below 90,000)"
+    },
+    {
+      "id": "gross_margin",
+      "name": "Quarterly gross margin",
+      "status": "weakened",
+      "detail": "72,142 / 96,221 = 74.98% (breached below 67%; weakened below the 75.0% forecast)",
+      "escalate": false
+    },
+    {
+      "id": "purchase_obligations",
+      "name": "Excess purchase obligations / inventory",
+      "status": "holds",
+      "detail": "2,138 / inventory 31,575 = 6.8% (trigger above 12.8%)",
+      "escalate": false
+    },
+    {
+      "id": "export_controls",
+      "name": "Export controls (AI judgment)",
+      "status": "weakened",
+      "detail": "New licensing restrictions on H200 shipments to China limit sales to less than 1% of data\u2011center revenue.",
+      "escalate": false
+    }
+  ]
+}

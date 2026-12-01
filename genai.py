@@ -202,6 +202,8 @@ Return ONE JSON object and nothing else, in exactly this shape:
 
 Rules:
 - Every "quote" must be copied character for character from the excerpts below, and must contain the number you report.
+- For a number in a table, quote the whole table line as printed, including the other columns' numbers. Never drop
+  or rearrange columns: "Revenue $ 96,221 $ 46,743" is a valid quote, "Revenue $ 46,743" is not if the line has more.
 - Numbers are in USD millions as printed in the filing; write them without commas or $ signs.
 - export_controls judges what this filing says happened during the quarter or after it:
   "holds" = no new or tightened U.S. export restriction on NVIDIA's data-center products;
@@ -484,6 +486,7 @@ def _print_record(record):
 
 
 def main(argv=None):
+    sys.stdout.reconfigure(errors="replace")   # filing text can hold characters a Windows console cannot print
     args = sys.argv[1:] if argv is None else argv
     load_env()
     if "--fetch" in args:

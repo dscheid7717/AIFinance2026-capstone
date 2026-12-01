@@ -1,0 +1,54 @@
+{
+  "route": "api",
+  "model": "gpt-oss:120b",
+  "called_utc": "2026-12-01T21:35:50+00:00",
+  "filing": {
+    "form": "10-Q",
+    "accession": "0001045810-26-000075",
+    "filed": "2026-08-26",
+    "period": "2026-07-26",
+    "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000075/nvda-20260726.htm",
+    "downloaded_utc": "2026-12-01T21:35:38+00:00",
+    "text_sha256": "110a2951969578eaba7a217319cc8bd4b998cac39fb39ebe586c9605beb4d007",
+    "text_chars": 148450
+  },
+  "prompt_sha256": "62bd6cdbe93c2146ec5b3b98415046b1f59a36aead667babe72228386964a255",
+  "raw_reply": "{\n  \"facts\": {\n    \"revenue_quarter\": {\n      \"value\": 96221,\n      \"quote\": \"Revenue $ 96,221\"\n    },\n    \"revenue_prior_year_quarter\": {\n      \"value\": 46743,\n      \"quote\": \"Revenue $ 46,743\"\n    },\n    \"gross_profit_quarter\": {\n      \"value\": 72142,\n      \"quote\": \"Gross profit 72,142\"\n    },\n    \"inventory\": {\n      \"value\": 31575,\n      \"quote\": \"Inventories 31,575\"\n    },\n    \"excess_purchase_obligations\": {\n      \"value\": 2138,\n      \"quote\": \"Excess inventory purchase obligations (2) 2,138\"\n    }\n  },\n  \"export_controls\": {\n    \"status\": \"weakened\",\n    \"quote\": \"The U.S. government, or USG, granted licenses that would allow us to ship small amounts of H200 products to specific China-based customers, but such sales were restricted by the PRC government, and we have been unable to sell all the products for which we have licenses. During the first half of fiscal year 2027, we incurred a $0.4 billion charge associated with H200 for excess inventory and purchase obligations, as the demand for H200 products diminished.\",\n    \"reason\": \"New licensing restriction on H200 products caused a charge but no material revenue loss.\"\n  }\n}",
+  "parsed": {
+    "facts": {
+      "revenue_quarter": {
+        "value": 96221,
+        "quote": "Revenue $ 96,221"
+      },
+      "revenue_prior_year_quarter": {
+        "value": 46743,
+        "quote": "Revenue $ 46,743"
+      },
+      "gross_profit_quarter": {
+        "value": 72142,
+        "quote": "Gross profit 72,142"
+      },
+      "inventory": {
+        "value": 31575,
+        "quote": "Inventories 31,575"
+      },
+      "excess_purchase_obligations": {
+        "value": 2138,
+        "quote": "Excess inventory purchase obligations (2) 2,138"
+      }
+    },
+    "export_controls": {
+      "status": "weakened",
+      "quote": "The U.S. government, or USG, granted licenses that would allow us to ship small amounts of H200 products to specific China-based customers, but such sales were restricted by the PRC government, and we have been unable to sell all the products for which we have licenses. During the first half of fiscal year 2027, we incurred a $0.4 billion charge associated with H200 for excess inventory and purchase obligations, as the demand for H200 products diminished.",
+      "reason": "New licensing restriction on H200 products caused a charge but no material revenue loss."
+    }
+  },
+  "guard": {
+    "passed": false,
+    "errors": [
+      "revenue_prior_year_quarter: quote not found word for word in the filing"
+    ]
+  },
+  "status": "rejected",
+  "triggers": null
+}

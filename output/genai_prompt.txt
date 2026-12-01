@@ -1,0 +1,251 @@
+You are reading excerpts from NVIDIA's Form 10-Q for the quarter ended 2026-07-26 (filed 2026-08-26).
+Return ONE JSON object and nothing else, in exactly this shape:
+
+{
+  "facts": {
+    "revenue_quarter":             {"value": <number, USD millions, this quarter>, "quote": "<exact text>"},
+    "revenue_prior_year_quarter":  {"value": <number, USD millions, same quarter one year earlier>, "quote": "<exact text>"},
+    "gross_profit_quarter":        {"value": <number, USD millions, this quarter>, "quote": "<exact text>"},
+    "inventory":                   {"value": <number, USD millions, total inventories at quarter end>, "quote": "<exact text>"},
+    "excess_purchase_obligations": {"value": <number in USD millions, or null if not disclosed>, "quote": "<exact text, or empty>"}
+  },
+  "export_controls": {
+    "status": "holds" | "weakened" | "breached",
+    "quote": "<exact text>",
+    "reason": "<one sentence>"
+  }
+}
+
+Rules:
+- Every "quote" must be copied character for character from the excerpts below, and must contain the number you report.
+- For a number in a table, quote the whole table line as printed, including the other columns' numbers. Never drop
+  or rearrange columns: "Revenue $ 96,221 $ 46,743" is a valid quote, "Revenue $ 46,743" is not if the line has more.
+- Numbers are in USD millions as printed in the filing; write them without commas or $ signs.
+- export_controls judges what this filing says happened during the quarter or after it:
+  "holds" = no new or tightened U.S. export restriction on NVIDIA's data-center products;
+  "weakened" = a new or tightened restriction or licensing uncertainty, with no stated material revenue loss or charge;
+  "breached" = a new restriction the filing says materially reduces data-center revenue or caused a charge.
+- If you cannot find a fact, use null and an empty quote. Do not estimate.
+
+EXCERPTS:
+st through these social media channels may be deemed material. Accordingly, investors should monitor these channels, in addition to following our press releases, SEC filings and public conference calls and webcasts. This list may be updated from time to time. The information we post through these channels is not a part of this Quarterly Report on Form 10-Q.
+2
+Part I. Financial Information
+Item 1. Financial Statements (Unaudited)
+NVIDIA Corporation and Subsidiaries
+Condensed Consolidated Statements of Income
+(In millions, except per share data)
+(Unaudited)
+ Three Months Ended Six Months Ended
+ Jul 26, 2026 Jul 27, 2025 Jul 26, 2026 Jul 27, 2025
+ Revenue $ 96,221 $ 46,743 $ 177,837 $ 90,805 
+ Cost of revenue 24,079 12,890 44,538 30,284 
+ Gross profit 72,142 33,853 133,299 60,521 
+ Operating expenses 
+ Research and development 7,054 4,291 13,375 8,280 
+ Sales, general and administrative 1,354 1,122 2,654 2,163 
+ Total operating expenses 8,408 5,413 16,029 10,443 
+ Operating income 63,734 28,440 117,270 50,078 
+ Other income, net 7,773 2,766 24,140 3,039 
+ Income before income tax 71,507 31,206 141,410 53,117 
+ Income tax expense 11,819 4,784 23,400 7,920 
+ Net income $ 59,688 $ 26,422 $ 118,010 $ 45,197 
+ Net income per share: 
+ Basic $ 2.47 $ 1.08 $ 4.87 $ 1.85 
+ Diluted $ 2.46 $ 1.08 $ 4.85 $ 1.84 
+ Weighted average shares used in per share computation: 
+ Basic 24,190 24,366 24,238 24,404 
+ Diluted 24,285 24,532 24,338 24,571 
+See acco
+[...]
+lable-for-sale securities: 
+ Net change in unrealized gain (loss) (102) (52) (180) 87 
+ Cash flow hedges: 
+ Net change in unrealized gain (loss) (60) 36 (23) 55 
+ Other comprehensive income (loss), net of tax (162) (16) (203) 142 
+ Total comprehensive income $ 59,526 $ 26,406 $ 117,807 $ 45,339 
+See accompanying Notes to Condensed Consolidated Financial Statements.
+4
+NVIDIA Corporation and Subsidiaries
+Condensed Consolidated Balance Sheets
+(In millions)
+(Unaudited)
+ Jul 26, 2026 Jan 25, 2026
+ Assets 
+ Current assets: 
+ Cash and cash equivalents $ 22,443 $ 10,605 
+ Marketable debt securities 34,143 39,065 
+ Marketable equity securities 42,783 12,886 
+ Accounts receivable, net 63,059 38,466 
+ Inventories 31,575 21,403 
+ Prepaid expenses and other current assets 3,409 3,180 
+ Total current assets 197,412 125,605 
+ Property and equipment, net 14,285 10,383 
+ Operating lease assets 5,390 2,867 
+ Goodwill 21,125 20,832 
+ Intangible assets, net 2,998 3,306 
+ Deferred income tax assets 12,159 13,258 
+ Non-marketable securities 51,157 22,251 
+ Other assets 15,746 8,301 
+ Total assets $ 320,272 $ 206,803 
+ Liabilities and Shareholders’ Equity 
+ Current liabilities: 
+ Accounts payable $ 15,059 $ 9,812 
+ Accrued and other current liabilities 26,960 21,352 
+ Short-term debt 1,000 999 
+ Total current liabilities 43,019 32,163 
+ Long-term debt 32,366 7,469 
+ Long-term operating lease liabilities 4,985 2
+[...]
+ 100,131 
+See accompanying Notes to Condensed Consolidated Financial Statements.
+7
+NVIDIA Corporation and Subsidiaries
+Condensed Consolidated Statements of Cash Flows
+(In millions)
+(Unaudited)
+ Six Months Ended
+ Jul 26, 2026 Jul 27, 2025
+ Cash flows from operating activities: 
+ Net income $ 118,010 $ 45,197 
+ Adjustments to reconcile net income to net cash provided by operating activities: 
+ Stock-based compensation expense 3,954 3,099 
+ Depreciation and amortization 2,124 1,280 
+ Deferred income taxes 982 (2,160) 
+ Gains from equity securities, net (23,707) (2,073) 
+ Other 222 (196) 
+ Changes in operating assets and liabilities, net of acquisitions: 
+ Accounts receivable (24,590) (4,743) 
+ Inventories (10,204) (4,880) 
+ Prepaid expenses and other assets (6,480) 946 
+ Accounts payable 4,125 2,255 
+ Accrued and other current liabilities 8,015 3,075 
+ Other long-term liabilities 1,970 979 
+ Net cash provided by operating activities 74,421 42,779 
+ Cash flows from investing activities: 
+ Proceeds from sales and maturities of debt securities 26,563 6,739 
+ Proceeds from sales of equity securities 7,241 70 
+ Purchases of equity securities (42,404) (1,245) 
+ Purchases of debt securities (21,777) (14,108) 
+ Purchases related to property and equipment and intangible assets (4,434) (3,122) 
+ Acquisitions, net of cash acquired (298) (677) 
+ Other (15) — 
+ Net cash used in investing activities (35,1
+[...]
+t the adoption of this standard to have a material impact on our Consolidated Financial Statements other than additional disclosures.
+Note 2 - Stock-Based Compensation
+We recognize stock-based compensation expense from grants of restricted stock units, or RSUs, performance stock units, or PSUs, and market-based PSUs, and issuances under our employee stock purchase plan, or ESPP.
+9
+NVIDIA Corporation and Subsidiaries
+Notes to Condensed Consolidated Financial Statements (Continued)
+(Unaudited)
+Condensed Consolidated Statements of Income include stock-based compensation expense as follows:
+ Three Months Ended Six Months Ended
+ Jul 26, 2026 Jul 27, 2025 Jul 26, 2026 Jul 27, 2025
+ (In millions)
+ Cost of revenue $ 71 $ 58 $ 139 $ 123 
+ Research and development 1,551 1,191 3,010 2,254 
+ Sales, general and administrative 405 375 805 722 
+ Total $ 2,027 $ 1,624 $ 3,954 $ 3,099 
+Equity Award Activity
+The following is a summary of our equity award transactions under our equity incentive plans:
+ RSUs, PSUs and Market-based PSUs Outstanding
+ Number of Shares Weighted Average Grant-Date Fair Value Per Share
+ (In millions, except per share data)
+Balance as of Jan 25, 2026 189 $ 81.51 
+ Granted 49 $ 183.74 
+ Vested (63) $ 54.60 
+ Canceled and forfeited (7) $ 102.16 
+Balance as of Jul 26, 2026 168 $ 120.41 
+As of July 26, 2026, aggregate unearned stock-based compensation expense was $19.4 billion, which is ex
+[...]
+either internal resources or third-party system integrators to complete their build. Five direct customers accounted for 22%, 14%, 13%, 11%, and 10% of our accounts receivable balance as of July 26, 2026. Three direct customers accounted for 25%, 18%, and 13% of our accounts receivable balance as of January 25, 2026.
+Payment from customers is generally due shortly after delivery of our products. In certain cases, for investment-grade customer purchases, we have and may in the future provide longer payment terms ranging from 90 days up to one year to assist customers with large data center builds depending on size.
+Certain balance sheet components were as follows:
+ Jul 26, 2026 Jan 25, 2026
+ Inventories: (In millions)
+ Raw materials $ 11,341 $ 3,807 
+ Work in process 13,377 8,822 
+ Finished goods 6,857 8,774 
+ Total inventories (1) $ 31,575 $ 21,403 
+(1) We recognized inventory provisions of $784 million and $886 million for the second quarter, and $1.6 billion and $3.2 billion for the first half, of fiscal years 2027 and 2026, respectively, in Cost of revenue.
+Property and Equipment:
+Property, equipment, and intangible assets acquired but not paid for in the first half of fiscal years 2027 and 2026 were $1.2 billion and $1.1 billion, respectively.
+ Jul 26, 2026 Jan 25, 2026
+ Accrued and Other Current Liabilities: (In millions)
+ Customer program accruals $ 7,391 $ 5,318 
+Taxes payable 5,206 2,669 
+ Deferred revenue (1) 4,616 1,379 
+Product warranty 2,938 2,807 
+Excess inventory purchase obligations (2) 2,138 2,739 
+ Accrued payroll and related expenses 1,206 1,146 
+ Accrued purchase consideration (3) 986 3,921 
+ Other 2,479 1,373 
+ Total accrued and other current liabilities $ 26,960 $ 21,352 
+(1) Included customer advances and unearned revenue primarily related to hardware and software support, and license and development arrangements. The balance as of July 26, 2026, and January 25, 2026, included $2.8 billion and $160 million of customer advances, respectively.
+14
+NVIDIA Corporation and Subsidiaries
+Notes to Condensed Consolidated Financial Statements (Continued)
+(Unaudited)
+(2) We recognized $201 million and $137 million for the second quarter, and $501 million and $3.1 billion fo
+[...]
+mpetitors’ platforms, they could reduce demand for our offerings. Any regulatory control or other restriction that limits our ability to provide products and services that support third-party applications and models could have a material impact on our business, operating results, and financial condition.
+The U.S. government, or USG, granted licenses that would allow us to ship small amounts of H200 products to specific China-based customers, but such sales were restricted by the PRC government, and we have been unable to sell all the products for which we have licenses. During the first half of fiscal year 2027, we incurred a $0.4 billion charge associated with H200 for excess inventory and purchase obligations, as the demand for H200 products diminished. After incurring that charge, we have made a fraction of the allowed shipments under the USG’s H200 licensing program. Those shipments account for less than 1% of Data Center revenue in our most recent quarter. The licenses require that the H200s go through an inspection process in the United States prior to any shipment to the customer. As a result, any H200s shipped under the new licensing program are subject to a 25% tariff upon importation into the United States. We have been unable to pass along any of the tariff to our customers, and do not anticipate doing so in the event we are able to sell licensed products into the China market.
+Our glob
+[...]
+Report on Form 10-Q for disclosures regarding segment information.
+Critical Accounting Policies and Estimates
+Refer to Part II, Item 7, “Critical Accounting Policies and Estimates” of our Annual Report on Form 10-K for the fiscal year ended January 25, 2026. There have been no material changes to our Critical Accounting Policies and Estimates.
+Results of Operations
+The following table sets forth, for the periods indicated, certain items in our Condensed Consolidated Statements of Income expressed as a percentage of revenue.
+ Three Months Ended Six Months Ended
+ Jul 26, 2026 Jul 27, 2025 Jul 26, 2026 Jul 27, 2025
+ Revenue 100.0 % 100.0 % 100.0 % 100.0 %
+ Cost of revenue 25.0 27.6 25.0 33.4 
+ Gross profit 75.0 72.4 75.0 66.6 
+ Operating expenses 
+ Research and development 7.4 9.2 7.5 9.1 
+ Sales, general and administrative 1.4 2.4 1.5 2.4 
+ Total operating expenses 8.8 11.6 9.0 11.5 
+ Operating income 66.2 60.8 66.0 55.1 
+ Other income, net 8.1 6.0 13.6 3.4 
+ Income before income tax 74.3 66.8 79.6 58.5 
+ Income tax expense 12.3 10.2 13.2 8.7 
+ Net income 62.0 % 56.6 % 66.4 % 49.8 %
+Revenue and Reportable Segments
+Revenue by Reportable Segments
+ Three Months Ended Six Months Ended
+ Jul 26, 2026 Jul 27, 2025 $
+Change %
+Change Jul 26, 2026 Jul 27, 2025 $
+Change %
+Change
+ ($ in millions)
+ Compute & Networking $ 88,299 $ 41,331 $ 46,968 114 % $ 162,850 $ 80,920 $ 81,930 101 %
+ Graphics 7,922 5,4
+[...]
+econd quarter and first half of fiscal year 2027 was driven by the ramp of our Blackwell Ultra infrastructure.
+Graphics revenue – The year-over-year increase in the second quarter and first half of fiscal year 2027 was driven by sales of our Blackwell architecture.
+Reportable segment operating income – The year-over-year increase in Compute & Networking segment operating income in the second quarter of fiscal year 2027 was driven by the growth in revenue. The year-over-year increase in Compute & Networking segment operating income in the first half of fiscal year 2027 was driven by the growth in revenue and the non-recurrence of a $4.5 billion charge associated with H20 excess inventory and purchase obligations in the first quarter of fiscal year 2026. The year-over-year increase in Graphics segment operating income in the second quarter and first half of fiscal year 2027 was driven by the growth in revenue.
+Concentration of Revenue
+We refer to customers who purchase products directly from NVIDIA as direct customers, such as AIBs, distributors, ODMs, OEMs, CSPs, AI model makers, and system integrators. Certain direct customers may use either internal resources or third-party system integrators to complete their build. We refer to indirect customers as those who purchase products through our direct customers; indirect customers include CSPs, AI clouds, AI model makers, enterprises, and public secto
+[...]
+ne AI research and deployment company contributed a meaningful amount of our revenue by purchasing cloud services from our customers in the second quarter and first half of fiscal year 2027.
+Revenue by geographic region is designated based on the location of the headquarters of direct customers. The end customer and shipping location may be different from our direct customers’ headquarters location. Revenue from sales to customers headquartered outside of the United States accounted for 38% and 30% of total revenue for the second quarter and first half of fiscal year 2027, respectively, and 30% and 35% of total revenue for the second quarter and first half of fiscal year 2026, respectively.
+Gross Profit and Gross Margin
+Gross profit consists of total net revenue less cost of revenue. Cost of revenue consists primarily of the cost of semiconductors (including wafer fabrication, assembly, testing, and packaging), board and device costs, manufacturing support costs (including labor and overhead associated with such purchases), final test yield fallout, inventory and warranty provisions, memory and component costs, tariffs, and shipping costs. Cost of revenue also includes acquisition-related intangible amortization expense, IP-related costs, and stock-based compensation related to personnel associated with manufacturing operations.
+29
+Gross margin increased to 75.0% for the second quarter of 
+[...]
+ompliance and other costs, and/or further restrictions on our ability to manufacture and supply our products and operate our business. For example, we may face increased compliance costs as a result of changes or increases in antitrust legislation, regulation, administrative rule making, increased focus from regulators on cybersecurity vulnerabilities and risks. Our business is facing increased interest from regulators worldwide, including the European Union, the United States, the United Kingdom, South Korea, Japan, and China. For example, the French Competition Authority is questioning whether gaming GPUs and data center GPUs are separate product categories, an inquiry that may impact the export controls applicable to gaming products sold in France and Europe. We have also received, and continue to receive, broad requests for information from competition regulators in the European Union, the United States, the United Kingdom, China, and South Korea regarding our sales of GPUs and other NVIDIA products, our efforts to allocate supply, foundation models and our investments, partnerships and other agreements with companies developing foundation models, the markets in which we compete and our competition, our strategies, roadmaps, and efforts to develop, market, and sell hardware, software, and system solutions, and our agreements with customers, suppliers, and partners. We expect to receive a
+[...]
+ty policies of U.S. and foreign government bodies, such as tariffs, import or export regulations, including deemed export restrictions and restrictions on the activities of U.S. persons, trade and economic sanctions, decrees, quotas or other trade barriers and restrictions could affect our ability to ship products, provide services to our customers and employees, do business without an export license with entities on the U.S. Department of Commerce’s U.S. Entity List or other USG restricted parties lists (which is expected to change from time to time), and generally fulfill our contractual obligations and have a material adverse effect on our business. If we were ever found to have violated export control laws or sanctions of the U.S. or similar applicable non-U.S. laws, even if the violation occurred without our knowledge, we may be subject to various penalties available 
+35
+under the laws, any of which could have a material and adverse impact on our business, operating results and financial condition.
+For example, in response to the war in Ukraine, the United States and other jurisdictions imposed economic sanctions and export control measures which blocked the passage of our products, services and support into Russia, Belarus, and certain regions of Ukraine. In fiscal year 2023, we stopped direct sales to Russia and closed business operations in Russia. Concurrently, the war in Ukraine has impacted sales in EMEA and may continue to do so in the future.
+The increasing focus on the risks and strategic importance of AI technologies has resulted in regulatory restrictions that target products and services capable of enabling or facilitating AI and may in the future result in additional restrictions impacting some or all of our product and service offerings.
+Concerns regarding third-party use of AI for purposes contrary to l
+[...]
+controls in the future.
+In January 2025, the USG published the AI Diffusion IFR in the Federal Register. The IFR would have imposed a worldwide licensing requirement on our data center products, such as our H200, GB200 and GB300. The AI Diffusion IFR would have divided the world into three tiers, relegating most countries to “Tier 2” status, and would have created a complex and burdensome scheme for licensing approvals.
+In May 2025, the USG announced that it would rescind the AI Diffusion IFR and implement a replacement rule. The scope, timing, and requirements of the forthcoming rule remain uncertain. The replacement rule may impose new restrictions on our products or operations and/or add license requirements that could have a material impact on our business, operating results, and financial condition. For example, in October 2025, the Senate passed the GAIN AI Act in the National Defense Authorization Act. The GAIN AI Act would restrict the Trump Administration’s ability to adapt the Biden Administration’s export control rules and could also allow private U.S. persons to review and overturn licensing and foreign policy decisions made by the Trump Administration. Congress is also considering legislation such as the Remote Access Security Act, or RASA, which could prohibit the provision of cloud services to any company with an ultimate parent headquartered in China. If enacted, RASA could impose

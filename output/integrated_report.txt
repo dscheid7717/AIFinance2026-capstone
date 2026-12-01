@@ -31,7 +31,12 @@ ERP MAP (both decisions at each ERP)
   ERP  4.85% (reserve stop level): NVDA value $80.86 -> WATCH/DEFER | reserve: BIL 30 / IEF 5 / LQD 0 / VT 65
   ERP  5.00% (shared ERP): NVDA value $78.83 -> WATCH/DEFER | reserve: BIL 35 / IEF 0 / LQD 0 / VT 65
 
-MONITORING (GenAI reading of the latest 10-Q): not run
+MONITORING (GenAI reading of the latest 10-Q): accepted
+  [HOLDS       ] Quarterly revenue: 96,221 vs 46,743 a year earlier and 96,221 in Q2 (breached if below a year earlier; weakened if below Q2; rerun if below 90,000)
+  [WEAKENED    ] Quarterly gross margin: 72,142 / 96,221 = 74.98% (breached below 67%; weakened below the 75.0% forecast)
+  [HOLDS       ] Excess purchase obligations / inventory: 2,138 / inventory 31,575 = 6.8% (trigger above 12.8%)
+  [WEAKENED    ] Export controls (AI judgment): New licensing restrictions on H200 shipments to China limit sales to less than 1% of data‑center revenue.
+  Corporate rule with verified 10-Q facts: WATCH/DEFER
 
 COMMITTEE RECOMMENDATION (Drew's; docs/decision-memo.md)
   Action: not yet recorded

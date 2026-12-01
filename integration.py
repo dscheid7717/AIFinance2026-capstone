@@ -514,6 +514,7 @@ def parse_sets(sets):
 
 
 def main(argv=None):
+    sys.stdout.reconfigure(errors="replace")   # filing text can hold characters a Windows console cannot print
     parser = argparse.ArgumentParser(description="Capstone integrated run.")
     parser.add_argument("--set", action="append", default=[], metavar="PREFIX.KEY=VALUE",
                         help="one changed input, e.g. inv.vol_cap=9 (repeatable; never frozen)")

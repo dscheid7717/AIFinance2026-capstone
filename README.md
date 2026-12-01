@@ -36,7 +36,7 @@ not need to run code.
   conversion, if their 10-year Treasury yields differ by more than 25bp, or if their as-of dates are more
   than a month apart. It **flags a contradiction** when the implied ERP leaves the reserve with no
   mandate-passing mix.
-- **GenAI monitoring (pending its first run).** `genai.py` asks GenAI Studio to read NVIDIA's latest 10-Q. Every quote and number
+- **GenAI monitoring.** `genai.py` asks GenAI Studio to read NVIDIA's latest 10-Q. Every quote and number
   in the reply is checked against the filing before code applies the corporate triggers to it.
 
 ## The result (frozen, readable without running anything)
@@ -81,7 +81,7 @@ python3 -m venv .venv
 
 The app opens at http://localhost:8501 with three pages: **Committee** (the integrated view),
 **Corporate: NVDA valuation** and **Investment: reserve**. Stop it with Ctrl+C. No key or `.env` is needed
-to run the app. The GenAI reading has **not been produced yet** (it needs the steps under `genai.py` below); until then the Committee page shows monitoring as "not run".
+to run the app. The GenAI reading (first accepted run 2026-12-01, `gpt-oss:120b`, Q2 FY2027 10-Q) is saved in `output/genai_monitoring.json`; the two earlier rejected runs are kept beside it.
 
 Other commands (on Windows, start each with `.venv\Scripts\python` instead of `python`):
 

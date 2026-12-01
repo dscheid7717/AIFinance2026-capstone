@@ -118,12 +118,58 @@
     }
   ],
   "monitoring": {
-    "status": "not run",
-    "route": null,
-    "model": null,
-    "filing": null,
-    "triggers": null,
-    "monitored_corporate_action": null
+    "status": "accepted",
+    "route": "api",
+    "model": "gpt-oss:120b",
+    "filing": {
+      "form": "10-Q",
+      "accession": "0001045810-26-000075",
+      "filed": "2026-08-26",
+      "period": "2026-07-26",
+      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000075/nvda-20260726.htm",
+      "downloaded_utc": "2026-12-01T21:35:38+00:00",
+      "text_sha256": "110a2951969578eaba7a217319cc8bd4b998cac39fb39ebe586c9605beb4d007",
+      "text_chars": 148450
+    },
+    "triggers": [
+      {
+        "id": "revenue",
+        "name": "Quarterly revenue",
+        "status": "holds",
+        "escalate": false,
+        "detail": "96,221 vs 46,743 a year earlier and 96,221 in Q2 (breached if below a year earlier; weakened if below Q2; rerun if below 90,000)"
+      },
+      {
+        "id": "gross_margin",
+        "name": "Quarterly gross margin",
+        "status": "weakened",
+        "detail": "72,142 / 96,221 = 74.98% (breached below 67%; weakened below the 75.0% forecast)",
+        "escalate": false
+      },
+      {
+        "id": "purchase_obligations",
+        "name": "Excess purchase obligations / inventory",
+        "status": "holds",
+        "detail": "2,138 / inventory 31,575 = 6.8% (trigger above 12.8%)",
+        "escalate": false
+      },
+      {
+        "id": "export_controls",
+        "name": "Export controls (AI judgment)",
+        "status": "weakened",
+        "detail": "New licensing restrictions on H200 shipments to China limit sales to less than 1% of data\u2011center revenue.",
+        "escalate": false
+      }
+    ],
+    "monitored_corporate_action": {
+      "valid": true,
+      "value_per_share": 78.83351434062699,
+      "action": "WATCH/DEFER",
+      "reason": "price $221.30 above DCF value $78.83, but NVDA trades below every admitted peer on EV/EBITDA and the earnings behind that multiple persist in this scenario",
+      "earnings_persist": true,
+      "margin_ok": true,
+      "escalate": false
+    }
   },
   "committee_recommendation": {
     "action": null,
