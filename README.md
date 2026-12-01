@@ -63,7 +63,7 @@ silently skip part of Streamlit (this happened in Project 2).
 **Windows (PowerShell)**, no activation needed:
 
 ```
-git clone <repository URL> C:\cap
+git clone https://github.com/dscheid7717/AIFinance2026-capstone.git C:\cap
 cd C:\cap
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
@@ -73,7 +73,7 @@ python -m venv .venv
 **macOS / Linux:**
 
 ```
-git clone <repository URL> cap && cd cap
+git clone https://github.com/dscheid7717/AIFinance2026-capstone.git cap && cd cap
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python -m streamlit run app.py
