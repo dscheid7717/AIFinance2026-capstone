@@ -11,6 +11,7 @@ import pathlib
 import unittest
 
 import integration
+import market
 from components import corporate, engine, investment
 
 ROOT = pathlib.Path(__file__).resolve().parent
@@ -240,6 +241,53 @@ class Hurdle(unittest.TestCase):
         above = [p for p in self.res["value_curve"] if p["erp_pct"] > self.h["offered_erp_pct"]]
         self.assertTrue(all(p["value_per_share"] >= self.h["price"] for p in below))
         self.assertTrue(all(p["value_per_share"] < self.h["price"] for p in above))
+
+
+class MarketSinceAnalysis(unittest.TestCase):
+    """Later NVDA closes re-tested with the same engines; the valuation itself is not re-dated."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.res = integration.run(monitoring=None)
+        cls.inv_in = cls.res["inv_inputs"]
+        cls.data = engine.load_data(cls.inv_in)
+
+    def update(self, prices):
+        return integration.market_update(self.res["corp_inputs"], self.res["hurdle"], self.inv_in, self.data,
+                                         prices=prices, events=[])
+
+    def test_key_points_are_the_analysis_close_the_low_since_and_the_latest(self):
+        prices = [("2026-10-13", 230.0), ("2026-10-14", 221.3), ("2026-11-20", 125.5), ("2026-12-01", 156.7)]
+        k = market.key_points(prices, "2026-10-14")
+        self.assertEqual((k["analysis"]["date"], k["low"]["date"], k["latest"]["date"]),
+                         ("2026-10-14", "2026-11-20", "2026-12-01"))
+
+    def test_a_fall_below_the_break_even_price_meets_the_hurdle(self):
+        be = self.res["hurdle"]["hurdle_price"]
+        m = self.update([("2026-10-14", 221.30), ("2026-11-20", be - 1.0), ("2026-12-01", be + 30.0)])
+        low, latest = m["points"][1], m["points"][2]
+        self.assertTrue(low["meets_reserve_erp"])
+        self.assertGreaterEqual(low["implied_erp_pct"], self.res["hurdle"]["hurdle_erp_pct"])
+        self.assertTrue(low["reserve_has_mix_at_implied"])          # the hurdle and the reserve engine agree
+        self.assertFalse(latest["meets_reserve_erp"])
+        self.assertAlmostEqual(low["change_vs_analysis_pct"], ((be - 1.0) / 221.30 - 1) * 100, places=9)
+
+    def test_implied_erp_at_a_later_close_values_nvda_at_that_close(self):
+        m = self.update([("2026-10-14", 221.30), ("2026-12-01", 156.67)])
+        latest = m["points"][-1]
+        value = corporate.value_per_share(corporate.apply_overrides(
+            self.res["corp_inputs"], {"price": 156.67, "equity_risk_premium": latest["implied_erp_pct"] / 100}))
+        self.assertAlmostEqual(value, 156.67, places=2)
+
+    def test_analysis_point_reproduces_the_frozen_result(self):
+        m = self.update([("2026-10-14", 221.30), ("2026-12-01", 156.67)])
+        first = m["points"][0]
+        self.assertAlmostEqual(first["implied_erp_pct"], self.res["link"]["implied_erp_pct"], places=9)
+        self.assertEqual(first["rule_action"], self.res["corporate"]["decision"]["action"])
+
+    def test_no_price_file_reports_instead_of_crashing(self):
+        self.assertIsNone(self.update([]))
+        self.assertIn("market.py --fetch", integration.market_lines(None)[0])
 
 
 class Monitoring(unittest.TestCase):

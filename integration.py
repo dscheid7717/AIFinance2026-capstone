@@ -37,6 +37,7 @@ import sys
 
 from components import corporate, engine, investment
 import genai
+import market
 
 ROOT = pathlib.Path(__file__).resolve().parent
 OUTPUT = ROOT / "output"
@@ -307,6 +308,59 @@ def value_curve(corp_in, erps_pct):
 CURVE_ERPS_PCT = [round(0.5 + 0.25 * i, 2) for i in range(31)]     # 0.50% to 8.00%
 
 
+def market_update(corp_in, hur, inv_in, data, prices=None, events=None):
+    """Re-test the same engines at later NVDA closes: the analysis date, the lowest close since, the latest.
+
+    The valuation is NOT re-dated: the forecast, beta, risk-free rate and balance sheet stay as of the
+    analysis. Only the price changes, so this shows what the market move alone does to each decision.
+    """
+    prices = market.load_prices() if prices is None else prices
+    if not prices or hur is None or hur["hurdle_erp_pct"] is None:
+        return None
+    points = market.key_points(prices, corporate.MARKET["price_date"])
+    if points is None:
+        return None
+    base_close = points["analysis"]["close"]
+    rows = []
+    for name in ("analysis", "low", "latest"):
+        date, close = points[name]["date"], points[name]["close"]
+        c_in = corporate.apply_overrides(corp_in, {"price": close})
+        erp, bound = implied_equity_risk_premium(c_in)
+        erp_pct = None if erp is None else decimal_to_pct(erp)
+        h = hurdle(c_in, hur["hurdle_erp_pct"], erp_pct, bound)
+        analysis = corporate.run_analysis(c_in)
+        cases = analysis["cases"]
+        inv_at = investment_at(inv_in, data, erp_pct) if erp_pct is not None else None
+        rows.append({"point": name, "date": date, "close": close,
+                     "change_vs_analysis_pct": (close / base_close - 1.0) * 100.0,
+                     "implied_erp_pct": erp_pct, "bound": bound, "meets_reserve_erp": h["meets"] if h else None,
+                     "gap_pp": None if erp_pct is None else erp_pct - hur["hurdle_erp_pct"],
+                     "rule_action": (analysis["decision"] or {}).get("action", "REFUSED -- a check failed"),
+                     "dcf_low_base_high": [cases[k]["value_per_share"] for k in ("low", "base", "high")],
+                     "reserve_has_mix_at_implied": None if inv_at is None else inv_at["feasible"]})
+    return {"prices": prices, "meta": market.load_meta(), "events": market.load_events() if events is None else events,
+            "points": rows, "break_even_price": hur["hurdle_price"], "hurdle_erp_pct": hur["hurdle_erp_pct"]}
+
+
+def market_lines(m):
+    """The market update in plain words (report)."""
+    if m is None:
+        return ["  No price history saved. Run: python market.py --fetch"]
+    lines = []
+    for r in m["points"]:
+        erp = f"{r['implied_erp_pct']:.2f}%" if r["implied_erp_pct"] is not None else (r["bound"] or "not solved")
+        lines.append(f"  {r['point']:<8} {r['date']}  close {_money(r['close'])} ({r['change_vs_analysis_pct']:+.1f}% vs "
+                     f"analysis)  implied ERP {erp}  meets reserve ERP: {'yes' if r['meets_reserve_erp'] else 'no'}  "
+                     f"rule: {r['rule_action']}")
+    lines.append(f"  Break-even price at the reserve's {m['hurdle_erp_pct']:.2f}% ERP: {_money(m['break_even_price'])}.")
+    for e in m["events"]:
+        lines.append(f"  {e['date']}  {e['label']} ({e['form']}, {e['accession']})")
+    src = m["meta"]
+    lines.append(f"  Prices: {src.get('source', 'saved file')}, fetched {src.get('fetched_utc', 'unknown')}. "
+                 "The valuation is not re-dated: forecast, beta and rates stay as of the analysis.")
+    return lines
+
+
 # --------------------------------------------------------------------------- monitoring (GenAI)
 
 def monitored_corporate_action(corp_in, comps, monitoring):
@@ -413,6 +467,7 @@ def run(shared=None, corp_overrides=None, inv_overrides=None, monitoring="file")
                  "beta_held": corp_in["beta"], "investment_at_implied_erp": inv_implied,
                  "investment_erp_floor_pct": built["erp_floor"]},
         "hurdle": hur, "value_curve": value_curve(corp_in, CURVE_ERPS_PCT),
+        "market": market_update(corp_in, hur, inv_in, data),
         "contradiction": flag, "erp_map": erp_map,
         "monitoring": mon, "monitored_corporate": monitored,
         "checks": all_checks, "all_checks_passed": all(c["passed"] for c in all_checks),
@@ -485,6 +540,14 @@ def visible_output(res):
             "price_change_needed_pct": _round(res["hurdle"]["price_change_needed_pct"], 2),
             "erp_offered_by_price_pct": _round(res["hurdle"]["offered_erp_pct"], 4),
         },
+        "market_since_analysis": None if res.get("market") is None else {
+            "note": "Valuation not re-dated: forecast, beta and rates stay as of the analysis; only the price changes.",
+            "prices_source": res["market"]["meta"],
+            "points": [{**r, "implied_erp_pct": _round(r["implied_erp_pct"], 4), "gap_pp": _round(r["gap_pp"], 4),
+                        "change_vs_analysis_pct": _round(r["change_vs_analysis_pct"], 2),
+                        "dcf_low_base_high": [_round(v, 2) for v in r["dcf_low_base_high"]]} for r in res["market"]["points"]],
+            "events": res["market"]["events"],
+        },
         "link": {
             "what_passes": "corporate implied ERP (from NVDA's price) -> investment engine ERP input",
             "implied_erp_pct": _round(res["link"]["implied_erp_pct"], 4),
@@ -542,6 +605,8 @@ def report(res):
               f"  Stop levels: ERP below {investment.pct(built['erp_floor'])}; CPI above {investment.pct(built['inflation_ceiling'])}",
               "", "HURDLE -- investment output passed to the corporate engine"]
     lines += hurdle_lines(res["hurdle"])
+    lines += ["", "MARKET SINCE THE ANALYSIS (after the as-of date; the valuation is not re-dated)"]
+    lines += market_lines(res.get("market"))
     lines += ["", "REVERSE LINK -- corporate output passed to the investment engine"]
     if link["implied_erp_pct"] is not None:
         at = link["investment_at_implied_erp"]

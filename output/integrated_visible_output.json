@@ -79,6 +79,96 @@
     "price_change_needed_pct": -63.05,
     "erp_offered_by_price_pct": 1.1527
   },
+  "market_since_analysis": {
+    "note": "Valuation not re-dated: forecast, beta and rates stay as of the analysis; only the price changes.",
+    "prices_source": {
+      "ticker": "NVDA",
+      "source": "Yahoo Finance via yfinance, Ticker.history(auto_adjust=False)",
+      "field": "Close",
+      "first": "2026-10-01",
+      "last": "2026-12-01",
+      "fetched_utc": "2026-12-01T23:29:55+00:00"
+    },
+    "points": [
+      {
+        "point": "analysis",
+        "date": "2026-10-14",
+        "close": 221.3,
+        "change_vs_analysis_pct": 0.0,
+        "implied_erp_pct": 1.1527,
+        "bound": null,
+        "meets_reserve_erp": false,
+        "gap_pp": -3.6489,
+        "rule_action": "WATCH/DEFER",
+        "dcf_low_base_high": [
+          49.19,
+          78.83,
+          114.63
+        ],
+        "reserve_has_mix_at_implied": false
+      },
+      {
+        "point": "low",
+        "date": "2026-11-20",
+        "close": 125.53,
+        "change_vs_analysis_pct": -43.28,
+        "implied_erp_pct": 2.7818,
+        "bound": null,
+        "meets_reserve_erp": false,
+        "gap_pp": -2.0199,
+        "rule_action": "WATCH/DEFER",
+        "dcf_low_base_high": [
+          49.24,
+          78.93,
+          114.78
+        ],
+        "reserve_has_mix_at_implied": false
+      },
+      {
+        "point": "latest",
+        "date": "2026-12-01",
+        "close": 156.67,
+        "change_vs_analysis_pct": -29.2,
+        "implied_erp_pct": 2.0335,
+        "bound": null,
+        "meets_reserve_erp": false,
+        "gap_pp": -2.7681,
+        "rule_action": "WATCH/DEFER",
+        "dcf_low_base_high": [
+          49.22,
+          78.89,
+          114.71
+        ],
+        "reserve_has_mix_at_implied": false
+      }
+    ],
+    "events": [
+      {
+        "date": "2026-11-12",
+        "label": "CEO resigns",
+        "detail": "On 11 Nov the board accepted Jen-Hsun Huang's resignation as President, CEO and director, effective immediately; CFO Colette Kress named interim CEO; Harvey C. Jones named Chair.",
+        "form": "8-K, Item 5.02",
+        "accession": "0001045810-26-000082",
+        "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000082/nvda-20261111.htm"
+      },
+      {
+        "date": "2026-11-17",
+        "label": "Q3 FY2027 results",
+        "detail": "Quarter ended 25 Oct: revenue $115.8B (+103% y/y, +20% q/q); GAAP gross margin 74.8%. Q4 outlook: revenue $130.0B +/-3% (an extra week; no China data-center compute assumed), gross margin 71.0% to 72.0%.",
+        "form": "8-K, Item 2.02 (Exhibit 99.1)",
+        "accession": "0001045810-26-000088",
+        "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm"
+      },
+      {
+        "date": "2026-11-23",
+        "label": "CEO reinstated",
+        "detail": "On 22 Nov the board reinstated Jen-Hsun Huang as President, CEO and director, effective immediately; Ms. Kress continues as EVP and CFO.",
+        "form": "8-K, Item 5.02",
+        "accession": "0001045810-26-000090",
+        "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000090/nvda-20261122.htm"
+      }
+    ]
+  },
   "link": {
     "what_passes": "corporate implied ERP (from NVDA's price) -> investment engine ERP input",
     "implied_erp_pct": 1.1527,

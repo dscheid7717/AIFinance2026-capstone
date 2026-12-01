@@ -29,6 +29,8 @@ See [`reuse-log.md`](reuse-log.md).
 |---|---|---|---|
 | NVIDIA 10-K FY2026 | SEC EDGAR, acc. 0001045810-26-000021 | filed 2026-02-25 | corporate pro-forma, bridge |
 | NVIDIA 10-Q Q2 FY2027 | SEC EDGAR, acc. 0001045810-26-000075 | filed 2026-08-26 | corporate FY2027E revenue; GenAI known-answer test |
+| NVDA daily closes 1 Oct to 1 Dec 2026 | Yahoo Finance via `yfinance`, unadjusted (`data/nvda_prices.csv`) | fetched 2026-12-01 | after the as-of date: market comparison only, never the valuation |
+| NVIDIA 8-Ks: CEO resignation; Q3 FY2027 results (Ex. 99.1); CEO reinstatement | SEC EDGAR, acc. 0001045810-26-000082, -000088, -000090 (`data/nvda_events.json`) | filed 2026-11-12, 11-17, 11-23 | after the as-of date: context in the market comparison |
 | NVIDIA 10-Q Q1 FY2027 | SEC EDGAR, acc. 0001045810-26-000052 (`data/nvda_q1_fy2027_10q.txt`) | filed 2026-05-20 | checking when the H200 charge first appeared (challenge case); not read by the GenAI component |
 | NVDA, AMD, AVGO prices; 10-year Treasury (^TNX) 5.19% | Yahoo Finance via `yfinance` | close 2026-10-14 | corporate price, risk-free, comps |
 | AMD and Broadcom 10-Ks | SEC XBRL company facts | FY2025 | corporate comps |
@@ -171,6 +173,9 @@ _(Yours to write with AI off: the prediction, committed to GitHub before the run
   characters). A disclosure outside them is not read.
 - On 2026-12-01 the newest 10-Q on EDGAR is the Q2 FY2027 filing the forecast already uses. The
   monitoring is therefore a known-answer test until the Q3 FY2027 10-Q is filed.
+- The market comparison changes only NVDA's price: at the 1 Dec close ($156.67, −29.2%) the price implies
+  2.03%, and at the 20 Nov low ($125.53) 2.78%, both still below the reserve's 4.80%. The forecast, beta and
+  rates are not updated for the Q3 FY2027 results or the CEO events, and no price move is attributed to a filing.
 
 ## AI-use register
 
@@ -182,4 +187,5 @@ _(Yours to write with AI off: the prediction, committed to GitHub before the run
 | 2026-12-01 | Claude Code (Claude Opus 5.5) | Ran `genai.py --models`, `--fetch`, `--run` (3 runs) and `integration.py --freeze`; diagnosed the two rejections; added the whole-table-line rule to the prompt; fixed a console printing crash | _(Drew: e.g. compared the rejected quotes with line 91 of `data/nvda_latest_10q.txt`)_ | _(Drew)_ |
 | 2026-12-01 | Claude Code (Claude Opus 5.5) | Built the hurdle at my request (my design: the reserve's ERP defines the test NVDA must meet): `hurdle()`, `hurdle_agrees()`, the Committee-page panel and chart, 8 tests; downloaded the Q1 FY2027 10-Q | _(Drew)_ | _(Drew)_ |
 | 2026-12-01 | Claude Code (Claude Opus 5.5) | Redesigned the interface at my request: a research pass on premium investment tools, a design spec, `ui.py` (shared design system) and the restyle of all three pages; the mission line is a draft for me to finalize | _(Drew)_ | _(Drew)_ |
+| 2026-12-01 | Claude Code (Claude Opus 5.5) | At my request, added the market comparison: fetched NVDA closes since 1 Oct, read the three November 8-Ks and recorded what they say, wrote `market.py`, the integration and Committee-page sections and 5 tests | _(Drew: e.g. checked the closes and the 8-K text against EDGAR)_ | _(Drew)_ |
 | 2026-12-01 | Purdue GenAI Studio (`gpt-oss:120b`) | 10-Q reading in the system (`genai.call_genai`): runs 1-2 rejected by the guard, run 3 accepted | guard + the challenge case above | _(Drew)_ |

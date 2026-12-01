@@ -1,0 +1,8 @@
+{
+  "ticker": "NVDA",
+  "source": "Yahoo Finance via yfinance, Ticker.history(auto_adjust=False)",
+  "field": "Close",
+  "first": "2026-10-01",
+  "last": "2026-12-01",
+  "fetched_utc": "2026-12-01T23:29:55+00:00"
+}

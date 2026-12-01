@@ -537,3 +537,38 @@ def range_bar_chart(ranges, points=(), price=None, hurdle_price=None, height=Non
         layers.append(alt.Chart(pd.DataFrame({"low": [hurdle_price]})).mark_rule(color=T["accent"]).encode(x="low:Q"))
     n = len(order)
     return alt.layer(*layers).properties(height=height or max(90, 46 * n + 30))
+
+
+def price_history_chart(prices, analysis_date, dcf_low, dcf_high, break_even=None, points=(), events=(), height=320):
+    """NVDA closes over time: the DCF low-high band (slate), the break-even price (brass), a dashed rule at
+    the analysis date, filings as thin labelled rules, and labelled dots at the key points."""
+    import pandas as pd
+    df = pd.DataFrame([{"date": d, "close": c} for d, c in prices])
+    x = alt.X("date:T", title=None, axis=alt.Axis(format="%d %b", labelAngle=0, tickCount=8))
+    y = alt.Y("close:Q", title=None, axis=alt.Axis(orient="right", format="$,.0f"),
+              scale=alt.Scale(domain=[0, max(df["close"].max(), dcf_high) * 1.12], nice=False))
+    first, last = df["date"].iloc[0], df["date"].iloc[-1]
+    band = alt.Chart(pd.DataFrame({"date": [first], "date2": [last], "close": [dcf_low], "close2": [dcf_high]})).mark_rect(
+        color=T["data2"], opacity=0.18).encode(x="date:T", x2="date2:T", y=y, y2="close2:Q")
+    band_lbl = alt.Chart(pd.DataFrame({"date": [first], "close": [dcf_high], "t": [f"DCF range {fmt_money(dcf_low, 0)}–{fmt_money(dcf_high, 0)}"]})).mark_text(
+        align="left", dx=4, dy=10, color=T["text3"]).encode(x="date:T", y="close:Q", text="t:N")
+    layers = [band, band_lbl]
+    if break_even is not None:
+        be = pd.DataFrame({"close": [break_even], "date": [first], "t": [f"Break-even at the reserve's ERP {fmt_money(break_even)}"]})
+        layers += [alt.Chart(be).mark_rule(color=T["accent"]).encode(y="close:Q"),
+                   alt.Chart(be).mark_text(align="left", dx=4, dy=-7, color=T["accent"]).encode(x="date:T", y="close:Q", text="t:N")]
+    asof = pd.DataFrame({"date": [analysis_date], "t": ["Analysis date"]})
+    layers += [alt.Chart(asof).mark_rule(color=T["text2"], strokeDash=[4, 4]).encode(x="date:T"),
+               alt.Chart(asof).mark_text(align="left", dx=4, y=8, color=T["text2"]).encode(x="date:T", text="t:N")]
+    if events:
+        ev = pd.DataFrame([{"date": e["date"], "t": e["label"]} for e in events])
+        ev["row"] = [22 + 14 * (i % 3) for i in range(len(ev))]
+        layers += [alt.Chart(ev).mark_rule(color=T["hairline_strong"]).encode(x="date:T", tooltip=["t:N"]),
+                   alt.Chart(ev).mark_text(align="left", dx=4, color=T["text3"]).encode(x="date:T", y=alt.Y("row:Q", scale=None), text="t:N")]
+    tip = [alt.Tooltip("date:T", format="%d %b %Y", title="Date"), alt.Tooltip("close:Q", format="$,.2f", title="Close")]
+    layers.append(alt.Chart(df).mark_line(color=T["data1"]).encode(x=x, y=y, tooltip=tip))
+    if points:
+        pts = pd.DataFrame([{"date": q["date"], "close": q["close"], "t": q["label"]} for q in points])
+        layers += [alt.Chart(pts).mark_point(color=T["data1"], stroke=T["surface"], strokeWidth=2, size=80).encode(x=x, y=y, tooltip=tip),
+                   alt.Chart(pts).mark_text(align="center", dy=-12, color=T["text"]).encode(x=x, y=y, text="t:N")]
+    return alt.layer(*layers).properties(height=height)

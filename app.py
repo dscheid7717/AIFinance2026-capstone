@@ -68,7 +68,8 @@ def committee_page():
     st.sidebar.caption("Moves the shared equity risk premium for this page only. The NVDA valuation and "
                        "Reserve pages have their own what-if controls and start from the base inputs.")
 
-    stamp = tuple(f.stat().st_mtime if f.exists() else 0 for f in (genai.RECORD, genai.FILING_TEXT, genai.FILING_META))
+    stamp = tuple(f.stat().st_mtime if f.exists() else 0 for f in (genai.RECORD, genai.FILING_TEXT, genai.FILING_META,
+                                                          integration.market.PRICES, integration.market.EVENTS))
     try:
         res = _run(erp, stamp)
     except integration.SharedInputError as error:
@@ -91,6 +92,9 @@ def committee_page():
     if filing.get("filed"):
         meta.append(("10-Q filed", ui.fmt_date(filing["filed"])))
     meta.append(("Shared ERP", ui.fmt_pct(erp)))
+    if res.get("market"):
+        last = res["market"]["points"][-1]
+        meta.append(("Latest close", f"{ui.fmt_money(last['close'])} on {ui.fmt_date(last['date'])}"))
     ui.masthead("Investment committee", "Committee",
                 "NVIDIA initiation and the foundation reserve, tested against one shared equity risk premium.",
                 meta, integration.STATEMENTS)
@@ -145,6 +149,14 @@ def committee_page():
          "source": "Investment engine"},
         {"item": "Cross-component contradiction", "status": "warn" if flag["flagged"] else "pass",
          "pill_text": "FLAGGED" if flag["flagged"] else "NONE", "basis": flag_basis, "source": "Integration"},
+        *([{"item": "Market since the analysis", "status": "warn" if res["market"]["points"][-1]["change_vs_analysis_pct"] < -10 else "neutral",
+             "pill_text": ui.fmt_delta(res["market"]["points"][-1]["change_vs_analysis_pct"]),
+             "basis": f"Close {ui.fmt_money(res['market']['points'][-1]['close'])} on {ui.fmt_date(res['market']['points'][-1]['date'])}"
+                      f" (low {ui.fmt_money(res['market']['points'][1]['close'])} on {ui.fmt_date(res['market']['points'][1]['date'])}). "
+                      f"At the latest close the price implies {ui.fmt_pct(res['market']['points'][-1]['implied_erp_pct'])}: "
+                      + ("still short of" if not res["market"]["points"][-1]["meets_reserve_erp"] else "now meets")
+                      + f" the reserve's {ui.fmt_pct(res['market']['hurdle_erp_pct'])}.",
+             "source": "Yahoo Finance; same engines"}] if res.get("market") else []),
         {"item": "10-Q monitoring", "status": mon_status, "pill_text": mon_pill, "basis": mon_basis,
          "source": "10-Q, GenAI, guard-verified" if mon.get("status") == "accepted" else "genai.py"},
     ]
@@ -176,6 +188,56 @@ def committee_page():
                   {"label": "Break-even price", "value": ui.fmt_money(h["hurdle_price"]),
                    "note": f"{ui.fmt_delta(h['price_change_needed_pct'])} vs price"}]
     ui.strip(cells)
+
+    # ------------------------------------------------------------------ 5b. since the analysis date
+    mkt = res.get("market")
+    if mkt:
+        pts = {r["point"]: r for r in mkt["points"]}
+        latest, low = pts["latest"], pts["low"]
+        verdict_same = all(not r["meets_reserve_erp"] for r in mkt["points"]) or all(r["meets_reserve_erp"] for r in mkt["points"])
+        ui.section("Since the analysis date")
+        title = (f"A {abs(latest['change_vs_analysis_pct']):.0f}% fall since {ui.fmt_date(pts['analysis']['date'])} "
+                 if latest["change_vs_analysis_pct"] < 0 else
+                 f"A {latest['change_vs_analysis_pct']:.0f}% rise since {ui.fmt_date(pts['analysis']['date'])} ")
+        title += (f"leaves the verdict unchanged: the price now implies {ui.fmt_pct(latest['implied_erp_pct'])}, "
+                  f"still {'below' if not latest['meets_reserve_erp'] else 'above'} the reserve's {ui.fmt_pct(mkt['hurdle_erp_pct'])}"
+                  if verdict_same else "changes the hurdle verdict")
+        with ui.panel("market", title, "NVDA daily close, USD; the valuation itself is not re-dated",
+                      source="Yahoo Finance · SEC 8-K"):
+            low_dcf, _, high_dcf = latest["dcf_low_base_high"]
+            labels = {"analysis": f"{ui.fmt_money(pts['analysis']['close'])}", "low": f"Low {ui.fmt_money(low['close'])}",
+                      "latest": f"{ui.fmt_money(latest['close'])}"}
+            ui.chart(ui.price_history_chart(mkt["prices"], pts["analysis"]["date"], low_dcf, high_dcf, mkt["break_even_price"],
+                                            [{"date": r["date"], "close": r["close"], "label": labels[r["point"]]} for r in mkt["points"]],
+                                            mkt["events"]))
+            names = {"analysis": "Analysis date", "low": "Lowest close since", "latest": "Latest close"}
+            ui.table([{"key": "point", "label": "Point", "align": "left"}, {"key": "date", "label": "Date"},
+                      {"key": "close", "label": "Close, USD"}, {"key": "chg", "label": "vs analysis"},
+                      {"key": "erp", "label": "Implied ERP"},
+                      {"key": "meets", "label": f"Meets {ui.fmt_pct(mkt['hurdle_erp_pct'])}?", "align": "left", "kind": "pill"},
+                      {"key": "rule", "label": "NVDA rule", "align": "left"},
+                      {"key": "dcf", "label": "vs DCF high case", "align": "left"}],
+                     [{"point": names[r["point"]], "date": ui.fmt_date(r["date"]), "close": ui.fmt_money(r["close"]),
+                       "chg": ui.DASH if r["point"] == "analysis" else ui.fmt_delta(r["change_vs_analysis_pct"]),
+                       "erp": ui.fmt_pct(r["implied_erp_pct"]),
+                       "meets": ("pass", "YES") if r["meets_reserve_erp"] else ("fail", "NO"),
+                       "rule": r["rule_action"],
+                       "dcf": ("above " if r["close"] > r["dcf_low_base_high"][2] else "at or below ")
+                              + ui.fmt_money(r["dcf_low_base_high"][2])} for r in mkt["points"]],
+                     highlight={2})
+            ev_html = ui.table_html([{"key": "date", "label": "Filed", "align": "left"},
+                                     {"key": "event", "label": "SEC filing", "align": "left"},
+                                     {"key": "detail", "label": "What it says", "align": "left", "kind": "wrap"},
+                                     {"key": "src", "label": "Source", "align": "left", "kind": "html"}],
+                                    [{"date": ui.fmt_date(e["date"]), "event": e["label"], "detail": e["detail"],
+                                      "src": f'<a href="{ui.esc(e["url"])}" target="_blank">{ui.esc(e["form"])}</a>'
+                                             f'<div class="ui-note">{ui.esc(e["accession"])}</div>'} for e in mkt["events"]])
+            st.html(f'<div class="ui">{ev_html}</div>')
+            src = mkt["meta"]
+            ui.note(f"Prices: {src.get('source', 'saved file')}, unadjusted closes, fetched {ui.fmt_date(src.get('fetched_utc'))}. "
+                    "Only the price changes here: the forecast, beta, risk-free rate and balance sheet stay as of the "
+                    "analysis, so this isolates what the market move alone does. The filings record what happened; "
+                    "they do not show why the price moved on any given day.")
 
     # ------------------------------------------------------------------ 6. why: value curve + hurdle bar
     ui.section("Why")

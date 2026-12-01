@@ -26,6 +26,16 @@ HURDLE -- investment output passed to the corporate engine
   NVDA's DCF value at that ERP: $81.54 per share at today's price $221.30; break-even price $81.76.
   NVDA DOES NOT MEET the reserve's ERP: the price offers 1.15%; it would have to fall 63.1% to $81.76.
 
+MARKET SINCE THE ANALYSIS (after the as-of date; the valuation is not re-dated)
+  analysis 2026-10-14  close $221.30 (+0.0% vs analysis)  implied ERP 1.15%  meets reserve ERP: no  rule: WATCH/DEFER
+  low      2026-11-20  close $125.53 (-43.3% vs analysis)  implied ERP 2.78%  meets reserve ERP: no  rule: WATCH/DEFER
+  latest   2026-12-01  close $156.67 (-29.2% vs analysis)  implied ERP 2.03%  meets reserve ERP: no  rule: WATCH/DEFER
+  Break-even price at the reserve's 4.80% ERP: $81.76.
+  2026-11-12  CEO resigns (8-K, Item 5.02, 0001045810-26-000082)
+  2026-11-17  Q3 FY2027 results (8-K, Item 2.02 (Exhibit 99.1), 0001045810-26-000088)
+  2026-11-23  CEO reinstated (8-K, Item 5.02, 0001045810-26-000090)
+  Prices: Yahoo Finance via yfinance, Ticker.history(auto_adjust=False), fetched 2026-12-01T23:29:55+00:00. The valuation is not re-dated: forecast, beta and rates stay as of the analysis.
+
 REVERSE LINK -- corporate output passed to the investment engine
   ERP implied by NVDA's price (beta 2.216 held): 1.15% -> cost of equity 7.74%
   Reserve at that ERP: no mix meets the mandate
