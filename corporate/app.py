@@ -1,6 +1,7 @@
 """Project 1 committee app -- NVIDIA (NVDA).
 
-Run from the nvidia folder:   streamlit run app.py
+Capstone: opened as the "Corporate: NVDA valuation" page of the combined app (streamlit run app.py
+from the capstone folder). It also still runs alone:   streamlit run corporate/app.py
 
 Two halves, deliberately separate:
   1. COMMITTEE VIEW renders the frozen visible_output.json -- the validated, reviewable result.
@@ -12,11 +13,14 @@ Two halves, deliberately separate:
 
 import json
 import pathlib
+import sys
 
 import pandas as pd
 import streamlit as st
 
-import analysis
+# Capstone: load this component through components.py, because investment/ also has an analysis.py.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+from components import corporate as analysis  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
 FROZEN = HERE / "visible_output.json"
@@ -29,8 +33,9 @@ def _md(text):
 
 st.set_page_config(page_title="NVDA Project 1 -- Committee", layout="wide")
 st.title("NVIDIA (NVDA) -- initiate, watch/defer, or do not initiate?")
-st.caption("FIN 43900 Project 1 · Drew Scheiderer · coursework, not investment advice. "
-           "USD millions unless noted; per-share values in USD.")
+st.caption("FIN 43900 Project 1, reused in the capstone · Drew Scheiderer · AI use: built with Claude Code "
+           "(Claude Opus 5.5); the analysis and the decision are Drew Scheiderer's. Education, not investment "
+           "advice. USD millions unless noted; per-share values in USD.")
 
 # ---------------------------------------------------------------------------
 # 1. COMMITTEE VIEW -- frozen output only
@@ -172,4 +177,4 @@ if run.get("projection"):
     st.dataframe(table.T.style.format("{:,.1f}"), width="stretch")
 
 st.info("The interface does not establish finance quality: sources, conventions, tests and "
-        "the frozen validation record are in docs/ and nvidia/test_project.py.")
+        "the frozen validation record are in docs/ and corporate/test_project.py.")

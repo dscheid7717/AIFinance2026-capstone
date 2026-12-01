@@ -186,7 +186,10 @@ def parse_overrides(args):
         key, value = arg.split("=", 1)
         if key not in BASE_INPUTS:
             raise SystemExit(f"Unknown input {key}. Choose from: {', '.join(BASE_INPUTS)}")
-        overrides[key] = None if value == "None" else type(BASE_INPUTS[key] or 0.0)(value)
+        # window_months defaults to None, so its type cannot be read from the base value; it is a
+        # month count and must be an integer (a float crashed the slice in engine.risk_estimates).
+        kind = int if key == "window_months" else type(BASE_INPUTS[key] or 0.0)
+        overrides[key] = None if value == "None" else kind(value)
     return overrides
 
 

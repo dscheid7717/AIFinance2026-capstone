@@ -4,3 +4,5 @@ altair>=5,<7
 streamlit>=1.40,<2
 # Only for investment/refresh_data.py (re-downloading the inputs):
 yfinance>=0.2.54,<2
+# Only for genai.py (SEC EDGAR download and the Purdue GenAI Studio call):
+requests>=2.32,<3

@@ -1,0 +1,141 @@
+{
+  "statements": [
+    "AI use: built with Claude Code (Claude Opus 5.5) for code, tests and document drafts; the system itself calls Purdue GenAI Studio to read NVIDIA's latest 10-Q. The analysis and the decision are Drew Scheiderer's.",
+    "Education, not investment advice."
+  ],
+  "system": "Integrated Financial Analysis System -- NVDA valuation (corporate) + foundation reserve (investment)",
+  "as_of": {
+    "corporate_price_date": "2026-10-14",
+    "investment_decision_date": "2026-10-30"
+  },
+  "shared_inputs": {
+    "equity_risk_premium_pct": 5.0,
+    "corporate_risk_free_pct": 5.19,
+    "investment_10y_treasury_pct": 4.98
+  },
+  "shared_input_checks": [
+    {
+      "check": "Same ERP in both components after unit conversion",
+      "passed": true,
+      "detail": "corporate 0.0500 (decimal) = investment 5.00%"
+    },
+    {
+      "check": "10-year Treasury agrees within 25bp",
+      "passed": true,
+      "detail": "corporate 5.19% (2026-10-14) vs investment 4.98% (2026-10-29); gap +0.21 points"
+    },
+    {
+      "check": "As-of dates within a month",
+      "passed": true,
+      "detail": "corporate 2026-10-14, investment 2026-10-30 (16 days)"
+    }
+  ],
+  "corporate": {
+    "decision": "Initiate, watch/defer, or do not initiate a long position in NVIDIA (NVDA) common stock, for a buy-side investment committee that holds no current position.",
+    "price": 221.3,
+    "cost_of_equity": 0.1627,
+    "wacc": 0.1625,
+    "dcf_low_base_high_per_share": [
+      49.19,
+      78.83,
+      114.63
+    ],
+    "case_actions": {
+      "low": "DO NOT INITIATE",
+      "base": "WATCH/DEFER",
+      "high": "WATCH/DEFER"
+    },
+    "rule_action_base_case": "WATCH/DEFER",
+    "rule_reason": "price $221.30 above DCF value $78.83, but NVDA trades below every admitted peer on EV/EBITDA and the earnings behind that multiple persist in this scenario"
+  },
+  "investment": {
+    "objective_pct": 7.7173,
+    "cpi_inflation_pct": 3.7173,
+    "constrained_mix_pct": {
+      "BIL": 35.0,
+      "IEF": 0.0,
+      "LQD": 0.0,
+      "VT": 65.0
+    },
+    "expected_return_pct": 7.8007,
+    "volatility_pct": 9.6903,
+    "erp_floor_pct": 4.85,
+    "inflation_ceiling_pct": 3.8173,
+    "project2_committee_action": "Pilot the constrained portfolio with 20% of the reserve for 12 months, reviewed quarterly. Stop the pilot and return the sleeve to the current policy if CPI inflation exceeds 3.82% or my equity risk premium falls below 4.85%, since either leaves no mix that can satisfy the mandate. Reconsider adopting if it holds through 4 quarterly reviews with realized volatility under 10%."
+  },
+  "link": {
+    "what_passes": "corporate implied ERP (from NVDA's price) -> investment engine ERP input",
+    "implied_erp_pct": 1.1527,
+    "solve": "solved",
+    "implied_cost_of_equity": 0.0774,
+    "beta_held": 2.216,
+    "investment_at_implied_erp": {
+      "erp_pct": 1.1527348971366882,
+      "feasible": false,
+      "weights_pct": null,
+      "expected_return_pct": null,
+      "volatility_pct": null
+    }
+  },
+  "contradiction": {
+    "flagged": true,
+    "text": "NVDA's price implies an ERP of 1.15%. At that ERP the reserve has no mix that meets its mandate (it needs at least 4.85%), while at the shared 5.00% it does. The two decisions rest on a 5.00% ERP that NVDA's market price does not support. This holds NVDA's beta and forecast fixed: the same price is consistent with a 5.00% ERP if beta is much lower or growth much higher than the base case (see the corporate reverse DCF)."
+  },
+  "erp_map": [
+    {
+      "erp_pct": 1.1527,
+      "label": "implied by NVDA's price",
+      "investment_feasible": false,
+      "investment_weights_pct": null,
+      "corporate_action": "BREAK-EVEN (value = price)",
+      "corporate_value_per_share": 221.3
+    },
+    {
+      "erp_pct": 4.85,
+      "label": "reserve stop level",
+      "investment_feasible": true,
+      "investment_weights_pct": {
+        "BIL": 30.0,
+        "IEF": 5.0,
+        "LQD": 0.0,
+        "VT": 65.0
+      },
+      "corporate_action": "WATCH/DEFER",
+      "corporate_value_per_share": 80.86
+    },
+    {
+      "erp_pct": 5.0,
+      "label": "shared ERP",
+      "investment_feasible": true,
+      "investment_weights_pct": {
+        "BIL": 35.0,
+        "IEF": 0.0,
+        "LQD": 0.0,
+        "VT": 65.0
+      },
+      "corporate_action": "WATCH/DEFER",
+      "corporate_value_per_share": 78.83
+    }
+  ],
+  "monitoring": {
+    "status": "not run",
+    "route": null,
+    "model": null,
+    "filing": null,
+    "triggers": null,
+    "monitored_corporate_action": null
+  },
+  "committee_recommendation": {
+    "action": null,
+    "system_verdict": null,
+    "committee_ask": null
+  },
+  "all_checks_passed": true,
+  "limitations": [
+    "The implied ERP comes from one stock's price with its beta and forecast held fixed; it is evidence about NVDA's pricing, not an estimate of the market-wide ERP.",
+    "The components price on different days (2026-10-14 and 2026-10-30); the shared-input check allows a 25bp gap in the 10-year Treasury.",
+    "The GenAI reading covers only the facts and triggers listed in genai.py; a trigger it does not read is not monitored.",
+    "Corporate: forecast opens on the FY2026 balance sheet; WACC rests almost entirely on beta.",
+    "Investment: expected returns are yield-based estimates; the ERP is a judgment."
+  ]
+}

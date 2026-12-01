@@ -1,9 +1,23 @@
 # Validation and AI Use — Capstone, Integrated Financial Analysis System
 
-> **AI use:** _(to write: which AI you used, for what, and that the analysis and decision are yours.)_
+> **AI use:** built with Claude Code (Claude Opus 5.5), which wrote the integration code, the tests and
+> drafts of the factual sections below under my direction; the system calls Purdue GenAI Studio to read
+> NVIDIA's latest 10-Q. Every material AI use is in the register at the end. The analysis and the
+> decision are mine.
 > **Education, not investment advice.**
 
+_Drafting note (delete when done): Claude Code drafted the factual sections (as-of boundary, data
+ledger, component design, tests). Drew must check them and write the parts marked **(Drew)**._
+
 ## Decision, version and as-of boundary
+
+- **Decision:** the action for the committee on NVDA and on the reserve's portfolio process, with its
+  conditions, and whether to approve, revise, defer or reject this system for decision use.
+- **Version:** the commit that froze `output/integrated_visible_output.json` _(fill in the commit id)_.
+- **As-of boundary:** NVDA market data is the 2026-10-14 close; the reserve uses the ALFRED vintage of
+  2026-10-30. Nothing published later enters either valuation, with one disclosed exception carried over from Project 2: fund expense ratios were read on 2026-11-10 and are assumed unchanged. The GenAI monitoring reads the latest
+  10-Q on EDGAR when it is run, as evidence after the as-of date. It never changes the frozen inputs,
+  only the monitored action.
 
 ## Reused work
 
@@ -11,16 +25,100 @@ See [`reuse-log.md`](reuse-log.md).
 
 ## Data ledger
 
+| Data | Source | As of | Used by |
+|---|---|---|---|
+| NVIDIA 10-K FY2026 | SEC EDGAR, acc. 0001045810-26-000021 | filed 2026-02-25 | corporate pro-forma, bridge |
+| NVIDIA 10-Q Q2 FY2027 | SEC EDGAR, acc. 0001045810-26-000075 | filed 2026-08-26 | corporate FY2027E revenue; GenAI known-answer test |
+| NVDA, AMD, AVGO prices; 10-year Treasury (^TNX) 5.19% | Yahoo Finance via `yfinance` | close 2026-10-14 | corporate price, risk-free, comps |
+| AMD and Broadcom 10-Ks | SEC XBRL company facts | FY2025 | corporate comps |
+| BIL, IEF, LQD, VT monthly prices | Yahoo Finance via `yfinance` | 2021-10 to 2026-10 | investment risk estimates |
+| DTB3, DGS7, DGS10 (4.98%), BAMLC0A0CMEY | FRED / ALFRED vintage 2026-10-30 | observations 2026-10-29/30 | investment expected returns; shared-input check |
+| CPIAUCSL | ALFRED vintage 2026-10-30 | latest month 2026-09 | investment objective |
+| Fund expense ratios | Yahoo Finance via `yfinance` | read 2026-11-10 (after the as-of date) | investment expected returns (net) |
+| BIL, IEF, LQD, VT monthly prices | Yahoo Finance via `yfinance` | 2011-09 to 2021-09 | investment risk-regime check |
+| Latest NVIDIA 10-Q text | SEC EDGAR via `genai.py --fetch`; source in `data/nvda_latest_10q.json` | when fetched | GenAI monitoring |
+
 ## Generative-AI component
 
-_(File and function of the Purdue GenAI Studio call, the work it does that the code cannot, the guard on its
-output, and the documented case where you challenged or corrected it.)_
+- **File and function:** `genai.py`, `call_genai()` (the GenAI Studio call). `build_prompt()` writes the
+  request and `guard()` checks the reply.
+- **Route:** Purdue GenAI Studio API, `https://genai.rcac.purdue.edu/api/chat/completions`, model
+  _(fill in: the model id you ran, from `python genai.py --models`)_, temperature 0. Manual protocol if
+  the API fails: `python genai.py --manual-prompt` writes the exact prompt; the pasted reply is checked by
+  the same guard with `--manual-check`.
+- **Work the code cannot do:** read the filing as written and judge whether NVIDIA's **export-control**
+  disclosure shows a new or tightened restriction (holds / weakened / breached). Along the way it pulls
+  the quarter's revenue, prior-year revenue, gross profit, inventory and excess purchase obligations from
+  the filing text, each with the passage it came from.
+- **Guard on its output:** `guard()` rejects the whole reply unless:
+  - it is JSON in the fixed shape;
+  - every quote appears word for word in the filing;
+  - every number equals one whole number printed in its own quote (101,500 does not match 1,500);
+  - the figures are plausible for one quarter (code bands, not AI): quarterly revenue within half to twice the latest known quarter, gross margin 50-85%, prior-year quarter 0.25-1.5 times this quarter and not identical, inventory within 0.25-4 times FY2026's. These catch a nine-month or year-to-date column, which a genuine quote cannot;
+  - the export-control quote is about export controls or licensing;
+  - numbers are finite and non-negative (NaN and Infinity refused);
+  - revenue > gross profit > 0 and inventory > 0;
+  - the status is one of the three allowed values;
+  - for the Q2 FY2027 filing, revenue equals the known 96,221.
+
+  A rejected reply changes nothing. When the app loads a saved reading, it checks that the filing on
+  disk is the one the reading was made from (SHA-256) and re-runs the guard; a mismatch is "stale".
+- **Why it is load-bearing:** `integration.monitored_corporate_action()` applies the accepted facts to
+  the corporate decision rule. The **thresholds are code**, not the AI:
+  - a quarterly gross margin below 67% sets `margin_ok = False`;
+  - revenue below the same quarter a year earlier sets `earnings_persist = False`.
+
+  Either one turns WATCH/DEFER into DO NOT INITIATE (tested). Any breached trigger, including the AI's
+  export-control judgment, sets the system to "escalate: rerun before acting".
+- **Run record (Drew):** _date, model, filing, status. Paste the summary printed by
+  `python genai.py --run`._
+- **Challenge or correction (Drew):** _the documented case where you challenged or corrected the AI's
+  output: what it said, the evidence you checked it against, and what you did (accept / modify /
+  reject). It must be a real case from your runs._
 
 ## Cross-component test
 
-_(A contradiction between the components, or a failure of an input they share.)_
+Two kinds, both in `test_integration.py` and both run before every freeze.
+
+1. **Failure of a shared input (the run stops).** `shared_input_checks()` raises `SharedInputError`,
+   and no result is produced, if:
+   - the ERP differs between the components after unit conversion. Test: 5 typed as a decimal on one
+     side.
+   - the 10-year Treasury yields differ by more than 25bp. Test: 4.90% against 5.19%.
+   - a shared input is missing.
+   - the as-of dates are more than 31 days apart.
+
+   Base result: ERP 0.0500 = 5.00% (pass); Treasury 5.19% vs 4.98%, a 21bp gap (pass); dates 16 days
+   apart (pass).
+2. **Contradiction between the components (flagged).** The corporate engine solves for the ERP at
+   which NVDA's DCF value equals its $221.30 price, with beta 2.216 and the forecast held: **1.15%**. Passed
+   into the reserve's engine, it leaves **no mandate-passing mix**; the reserve needs at least 4.85%. Both
+   components assume 5%, and NVDA's market price is inconsistent with that judgment. The contradiction is
+   flagged in the report, the frozen output and the Committee page.
+   - Independent check: the implied cost of equity, 5.19% + 2.216 × 1.15% = **7.74%**, equals the
+     corporate component's own reverse-DCF result from a different solve (beta with ERP held): 7.74%.
+     Tested in `test_implied_erp_agrees_with_the_corporate_reverse_dcf`.
 
 ## Validation register
+
+| Check | How | Result |
+|---|---|---|
+| Project 1 engine unchanged | `corporate/test_project.py` (27 tests) | OK |
+| Project 2 engine unchanged | `investment/test_project.py` (27 tests) | OK |
+| Integration does not alter either component's frozen numbers | test against both components' `visible_output.json` | OK |
+| Shared ERP reaches both engines in their own units | `test_one_erp_reaches_both_components_in_their_own_units` | OK |
+| Shared-input failures stop the run | 6 tests (ERP set per component, absurd ERP, ERP units, Treasury gap, missing Treasury, stale date) | OK |
+| Implied ERP values NVDA at its price | `test_implied_erp_values_nvda_at_its_price` | OK |
+| Two solves agree on the implied cost of equity | `test_implied_erp_agrees_with_the_corporate_reverse_dcf` | OK |
+| Project 2's typed stop levels (4.85%, 3.82%) match the engine | `test_project2_typed_stop_levels_match_the_computed_ones` | OK |
+| Monitoring rule changes the action only through the written thresholds; a breach overrides INITIATE | 7 tests in `Monitoring` | OK |
+| AI guard rejects invented quotes, partial or wrong-column numbers, NaN, off-topic export quotes, broken invariants, bad statuses, non-JSON; stale readings | 18 guard and record tests in `test_genai.py` | OK |
+| GenAI Studio null body or 429 is retried; an auth error is not | 3 tests with a fake server | OK |
+| Combined app: all three pages render with no exception; the ERP what-if updates both components | Streamlit `AppTest`, 2026-12-01 | OK |
+| **Hand checks (Drew)** | _recompute by hand: (a) 7.74% = 5.19% + 2.216 × 1.15%; (b) 0.05 ↔ 5.0 conversion; (c) one guard rejection on a reply you edit yourself_ | _to do_ |
+
+The tests were drafted with Claude Code. Under the AI Boundary Card they are not evidence on their own;
+the hand checks above are.
 
 ## Locked Changed-Input Record
 
@@ -28,8 +126,20 @@ _(Yours to write with AI off: the prediction, committed to GitHub before the run
 
 ## Limitations
 
+- The implied ERP is evidence about one stock's pricing with beta and forecast held, not a market-wide
+  ERP estimate.
+- The components price 16 days apart; the shared-input check tolerates a 25bp Treasury gap.
+- Both decisions rest on one ERP judgment; below 4.85% the reserve has no passing mix.
+- The GenAI component reads only the excerpts `excerpts()` selects (keyword windows, about 20,000
+  characters). A disclosure outside them is not read.
+- On 2026-12-01 the newest 10-Q on EDGAR is the Q2 FY2027 filing the forecast already uses. The
+  monitoring is therefore a known-answer test until the Q3 FY2027 10-Q is filed.
+
 ## AI-use register
 
 | Date | Tool / model | Use | How I checked it | Disposition |
 |---|---|---|---|---|
 | 2026-12-01 | Claude Code (Claude Opus 5.5) | Set up the capstone repo: copied the Project 1 and 2 code, repaired two import paths, wrote the README, document skeletons and reuse log | Reran both test suites (27 OK each); compared the copies with the source repos | accepted |
+| 2026-12-01 | Claude Code (Claude Opus 5.5) | Read the capstone spec and the repo; drafted a gap analysis and build plan (a multi-agent review pass removed a draft that pre-empted my Locked Record choice and my decision) | _(Drew: how you checked it)_ | _(Drew)_ |
+| 2026-12-01 | Claude Code (Claude Opus 5.5) | Wrote `integration.py`, `genai.py`, `components.py`, the combined `app.py`, 46 tests, three repairs to reused code, and drafts of the README and the factual sections of this file | _(Drew: hand checks above; your review of the code)_ | _(Drew)_ |
+| _date_ | Purdue GenAI Studio _(model)_ | 10-Q reading in the system (`genai.call_genai`) | guard + your challenge case | _(Drew)_ |

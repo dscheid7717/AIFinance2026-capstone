@@ -5,14 +5,18 @@ the point-in-time CPI signal and the data behind them. Every number comes from e
 computed here. Run: streamlit run app.py
 """
 
+import datetime
 import html
+import pathlib
+import sys
 
 import altair as alt
 import pandas as pd
 import streamlit as st
 
-import analysis
-import engine
+# Capstone: load this component through components.py, because corporate/ also has an analysis.py.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+from components import engine, investment as analysis  # noqa: E402
 
 BASE = analysis.BASE_INPUTS
 
@@ -161,7 +165,7 @@ stopped = sum(1 for r in built["stress"] if not r["weights"])
 # ---------------------------------------------------------------- status bar (always visible)
 
 status = ("PASS", "good") if best else ("NO MIX", "bad")
-cells = [("As of", BASE["decision_date"], ""), ("CPI y/y (Sep)", f"{result['inflation']:.2f}%", ""),
+cells = [("As of", BASE["decision_date"], ""), (f"CPI y/y ({datetime.date.fromisoformat(result['cpi_month']):%b})", f"{result['inflation']:.2f}%", ""),
          ("Objective", f"{m['objective']:.2f}%", ""), ("Vol cap", f"{m['vol_cap']:.1f}%", ""),
          ("Status", status[0], status[1]), ("Action", analysis.COMMITTEE_ACTION_SHORT, ""),
          ("Mix BIL/IEF/LQD/VT", " / ".join(f"{w:.0f}" for w in best["weights"]) if best else "none", ""),

@@ -24,5 +24,15 @@ own submissions. Both source repos are left unchanged; Project 2 is frozen throu
 |---|---|---|---|
 | 2026-12-01 | `corporate/test_project.py` | `ROOT` now points to `corporate/training/` instead of the repo root | the Lab 09 training engine moved there |
 | 2026-12-01 | `corporate/comps.py` | import path now points to `corporate/training/` instead of `../asbury` | the Asbury comps engine moved there |
+| 2026-12-01 | `investment/analysis.py` | `parse_overrides` now reads `window_months` as an integer | `--set window_months=36` crashed: the value became 36.0, which cannot be a slice index. The Project 2 app was not affected (it passes an integer) |
+| 2026-12-01 | `investment/app.py` | the status bar's CPI label takes its month from the data instead of the typed "(Sep)" | the label would have gone stale with new data |
+| 2026-12-01 | `investment/app.py`, `corporate/app.py` | `import analysis` replaced by `from components import ...` | both components name their engine `analysis.py`; the combined app needs both at once |
+| 2026-12-01 | `corporate/app.py` | AI-use statement added to the caption; "nvidia/" paths corrected to "corporate/" | capstone requirement 7; the folder was renamed in the copy |
 
 Check after the copy: `corporate` 27 tests OK, `investment` 27 tests OK, and `corporate/comps.py` runs.
+Check after the changes above: `corporate` 27 OK, `investment` 27 OK, `test_integration` + `test_genai`
+58 OK, and the integrated result leaves each component's frozen numbers unchanged (tested in
+`test_integration.Link.test_integration_leaves_each_component_result_unchanged`).
+
+Not changed: Project 2's `investment/output/changed-input-run.txt` is its Locked Changed-Input Record run
+(volatility cap 11%), kept as the record it is.
