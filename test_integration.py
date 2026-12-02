@@ -132,7 +132,8 @@ class Link(unittest.TestCase):
     def test_erp_map_contains_shared_floor_and_implied(self):
         labels = [row["label"] for row in self.res["erp_map"]]
         self.assertEqual(sorted(labels), sorted(["shared ERP", "reserve stop level (0.05 grid)",
-                                                 "reserve break-even (exact)", "implied by NVDA's price"]))
+                                                 "reserve break-even (exact)", "implied by NVDA's price",
+                                                 "market-wide (Damodaran, 2026-10-01)"]))
         points = [row["erp_pct"] for row in self.res["erp_map"]]
         self.assertEqual(points, sorted(points))
 
@@ -288,6 +289,106 @@ class MarketSinceAnalysis(unittest.TestCase):
     def test_no_price_file_reports_instead_of_crashing(self):
         self.assertIsNone(self.update([]))
         self.assertIn("market.py --fetch", integration.market_lines(None)[0])
+
+
+class MarketWideErp(unittest.TestCase):
+    """Damodaran's implied ERP for the S&P 500 as an independent source, read from the saved workbook."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.res = integration.run(monitoring=None)
+        cls.m = cls.res["market_erp"]
+        cls.saved = market.load_market_erp()
+
+    def test_saved_file_matches_the_workbook_and_its_hash(self):
+        import hashlib
+        self.assertEqual(hashlib.sha256(market.ERP_BOOK.read_bytes()).hexdigest(), self.saved["file_sha256"])
+        rebuilt = market.build_market_erp()            # re-parsed offline, no network
+        self.assertEqual(rebuilt["anchor"], self.saved["anchor"])
+        self.assertEqual(rebuilt["later"], self.saved["later"])
+
+    def test_headline_column_reproduces_his_published_figures(self):
+        self.assertEqual(self.saved["headline_check"]["2026-01-01"], 4.23)
+        self.assertEqual(self.saved["headline_check"]["2026-03-01"], 4.37)
+
+    def test_anchor_is_inside_the_as_of_boundary(self):
+        self.assertLessEqual(self.m["date"], corporate.MARKET["price_date"])
+        self.assertTrue(all(r["date"] > corporate.MARKET["price_date"] for r in self.saved["later"]))
+
+    def test_reserve_feasibility_at_the_anchor_follows_the_break_even(self):
+        # independent of the anchor code: the reserve passes iff the ERP is at least its exact break-even
+        self.assertEqual(self.m["reserve_feasible"], self.m["erp_pct"] >= self.res["hurdle"]["hurdle_erp_pct"])
+
+    def test_rebased_figures_hold_his_expected_market_return(self):
+        em = self.m["tbond_pct"] + self.m["erp_pct"]
+        self.assertAlmostEqual(self.m["rebased_pct"]["corporate_rf"], em - 5.19, places=2)
+        self.assertAlmostEqual(self.m["rebased_pct"]["reserve_dgs10"], em - self.res["rates"]["DGS10"][1], places=9)
+
+    def test_nvda_value_at_the_anchor_matches_the_erp_map_row(self):
+        row = next(r for r in self.res["erp_map"] if r["label"].startswith("market-wide"))
+        self.assertAlmostEqual(row["corporate_value_per_share"], self.m["nvda_value_per_share"], places=9)
+
+
+class ReverseStress(unittest.TestCase):
+    """What would have to be true, at the 14 Oct price, for NVDA to pay the reserve's break-even ERP."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.res = integration.run(monitoring=None, extras=True)
+        cls.r = cls.res["reverse_stress"]
+        cls.erp = cls.res["hurdle"]["hurdle_erp_pct"] / 100
+
+    def value(self, beta=None, shift=0.0):
+        c = corporate.apply_overrides(self.res["corp_inputs"], {"equity_risk_premium": self.erp})
+        if beta is not None:
+            c = corporate.apply_overrides(c, {"beta": beta})
+        path = list(c["revenue_growth"])
+        return corporate.value_per_share(corporate.apply_overrides(c, {"revenue_growth": path[:1] + [g + shift for g in path[1:]]}))
+
+    def test_uses_the_frozen_price_not_a_later_one(self):
+        self.assertEqual(self.r["price"], corporate.MARKET["price"])
+
+    def test_every_solved_point_is_worth_the_price(self):
+        for f in self.r["frontier"]:
+            if f["solved"]:
+                self.assertAlmostEqual(self.value(f["beta"], f["growth_shift_pp"] / 100), self.r["price"], delta=0.05)
+
+    def test_required_growth_rises_with_beta(self):
+        shifts = [f["growth_shift_pp"] for f in self.r["frontier"] if f["solved"]]
+        self.assertEqual(shifts, sorted(shifts))
+
+    def test_base_beta_point_agrees_with_the_corporate_reverse_dcf(self):
+        c = corporate.apply_overrides(self.res["corp_inputs"], {"equity_risk_premium": self.erp})
+        self.assertAlmostEqual(self.r["at_base_beta"]["growth_shift_pp"] / 100, corporate.reverse_dcf(c)["growth_shift"], places=5)
+
+    def test_beta_alone_values_the_base_forecast_at_the_price(self):
+        self.assertAlmostEqual(self.value(self.r["beta_alone"]), self.r["price"], delta=0.05)
+
+
+class RollingImpliedErp(unittest.TestCase):
+    """The implied ERP at every close since the analysis date; price-only."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.res = integration.run(monitoring=None, extras=True)
+        cls.ro = cls.res["rolling"]
+
+    def test_no_close_before_the_analysis_date(self):
+        self.assertTrue(all(r["date"] >= corporate.MARKET["price_date"] for r in self.ro["rows"]))
+
+    def test_end_points_match_the_frozen_and_latest_results(self):
+        self.assertAlmostEqual(self.ro["rows"][0]["implied_erp_pct"], self.res["link"]["implied_erp_pct"], places=9)
+        latest = self.res["market"]["points"][-1]
+        self.assertAlmostEqual(self.ro["rows"][-1]["implied_erp_pct"], latest["implied_erp_pct"], places=9)
+
+    def test_meets_flags_agree_with_the_hurdle(self):
+        h = self.res["hurdle"]
+        for r in self.ro["rows"][::7]:
+            c = corporate.apply_overrides(self.res["corp_inputs"], {"price": r["close"]})
+            self.assertEqual(r["meets"], integration.hurdle(c, h["hurdle_erp_pct"], r["implied_erp_pct"])["meets"])
+
+    def test_closest_approach_is_the_highest_implied_erp(self):
+        self.assertEqual(self.ro["closest"]["implied_erp_pct"], max(r["implied_erp_pct"] for r in self.ro["rows"]))
 
 
 class Monitoring(unittest.TestCase):

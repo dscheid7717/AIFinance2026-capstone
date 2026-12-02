@@ -1,7 +1,7 @@
 ==============================================================================
 CAPSTONE -- Integrated Financial Analysis System
 ==============================================================================
-AI use: built with Claude Code (Claude Opus 5.5) for code, tests and document drafts; the system itself calls Purdue GenAI Studio to read NVIDIA's latest 10-Q. The analysis and the decision are Drew Scheiderer's.
+AI use: built with Claude Code (Claude Opus 5.5) for code, tests and document drafts; the system itself calls Purdue GenAI Studio (gpt-oss:120b) to read NVIDIA's latest 10-Q and, on the Ask page, to explain the system's own results. The analysis and the decision are Drew Scheiderer's.
 Education, not investment advice.
 As of: NVDA price 2026-10-14; reserve decision date 2026-10-30.
 
@@ -26,6 +26,18 @@ HURDLE -- investment output passed to the corporate engine
   NVDA's DCF value at that ERP: $81.54 per share at today's price $221.30; break-even price $81.76.
   NVDA DOES NOT MEET the reserve's ERP: the price offers 1.15%; it would have to fall 63.1% to $81.76.
 
+INDEPENDENT ERP SOURCE -- Damodaran's implied ERP for the S&P 500
+  2026-10-01: 3.70% over the T-bond (5.29%); his methods range 3.30% to 5.67%; 5 of 6 below the reserve's break-even.
+  Re-based to this project's yields: 3.80% (corporate risk-free) and 4.01% (reserve DGS10).
+  At 3.70%: NVDA value $100.74 -> WATCH/DEFER; reserve: no mix meets the mandate.
+  Not yet checked by the student against the workbook (data/market_erp.json, verified_by_student).
+
+REVERSE STRESS -- what would have to be true for NVDA to pay the reserve's ERP
+  At $221.30 (2026-10-14) and the reserve's 4.80% ERP, holding everything else at the base case:
+  Beta alone: the base forecast is worth the price only at beta 0.53 (own estimate 2.216; Blume 1.815).
+  Growth alone at beta 2.216: FY2031 revenue of 2,273B, against 622B in the base forecast (+43.5pp a year on FY2028E-FY2031E growth). One of many paths.
+  Held fixed: FY2027E growth (half reported), margins, cost ratios, capex intensity, terminal growth 3%, the bridge, the risk-free rate; the WACC's equity weight at today's price.
+
 MARKET SINCE THE ANALYSIS (after the as-of date; the valuation is not re-dated)
   analysis 2026-10-14  close $221.30 (+0.0% vs analysis)  implied ERP 1.15%  meets reserve ERP: no  rule: WATCH/DEFER
   low      2026-11-20  close $125.53 (-43.3% vs analysis)  implied ERP 2.78%  meets reserve ERP: no  rule: WATCH/DEFER
@@ -35,15 +47,17 @@ MARKET SINCE THE ANALYSIS (after the as-of date; the valuation is not re-dated)
   2026-11-17  Q3 FY2027 results (8-K, Item 2.02 (Exhibit 99.1), 0001045810-26-000088)
   2026-11-23  CEO reinstated (8-K, Item 5.02, 0001045810-26-000090)
   Prices: Yahoo Finance via yfinance, Ticker.history(auto_adjust=False), fetched 2026-12-01T23:29:55+00:00. The valuation is not re-dated: forecast, beta and rates stay as of the analysis.
+  Implied ERP at every close since 2026-10-14 (34 closes; price-only: forecast, beta and rates held as of the analysis date; the closest approach is identified after the fact): met the reserve's ERP on 0; closest 2.78% on 2026-11-20 at $125.53.
 
 REVERSE LINK -- corporate output passed to the investment engine
   ERP implied by NVDA's price (beta 2.216 held): 1.15% -> cost of equity 7.74%
   Reserve at that ERP: no mix meets the mandate
 
-CONTRADICTION: FLAGGED -- NVDA's price implies an ERP of 1.15%. At that ERP the reserve has no mix that meets its mandate (it needs at least 4.85%), while at the shared 5.00% it does. The two decisions rest on a 5.00% ERP that NVDA's market price does not support. This holds NVDA's beta and forecast fixed: the same price is consistent with a 5.00% ERP if beta is much lower or growth much higher than the base case (see the corporate reverse DCF).
+CONTRADICTION: FLAGGED -- NVDA's price implies an ERP of 1.15%. At that ERP the reserve has no mix that meets its mandate (it needs at least 4.80%), while at the shared 5.00% it does. The two decisions rest on a 5.00% ERP that NVDA's market price does not support. This holds NVDA's beta and forecast fixed: the same price is consistent with a 5.00% ERP if beta is much lower or growth much higher than the base case (see the corporate reverse DCF).
 
 ERP MAP (both decisions at each ERP)
   ERP  1.15% (implied by NVDA's price): NVDA value $221.30 -> BREAK-EVEN (value = price) | reserve: no mix meets the mandate
+  ERP  3.70% (market-wide (Damodaran, 2026-10-01)): NVDA value $100.74 -> WATCH/DEFER | reserve: no mix meets the mandate
   ERP  4.80% (reserve break-even (exact)): NVDA value $81.54 -> WATCH/DEFER | reserve: BIL 30 / IEF 5 / LQD 0 / VT 65
   ERP  4.85% (reserve stop level (0.05 grid)): NVDA value $80.86 -> WATCH/DEFER | reserve: BIL 30 / IEF 5 / LQD 0 / VT 65
   ERP  5.00% (shared ERP): NVDA value $78.83 -> WATCH/DEFER | reserve: BIL 35 / IEF 0 / LQD 0 / VT 65
@@ -61,3 +75,9 @@ COMMITTEE RECOMMENDATION (Drew's; docs/decision-memo.md)
   Committee ask: not yet recorded
 
 All checks passed: True
+
+OPEN STUDENT ITEMS (4; not part of the checks)
+  - data/market_erp.json: verified_by_student is empty (check the Damodaran workbook yourself)
+  - docs/agent-glossary.json: still marked DRAFT/STARTER
+  - integration.COMMITTEE: the recommendation is not recorded
+  - docs/validation-and-ai-use.md: '(Drew' placeholders remain

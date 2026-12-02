@@ -46,8 +46,8 @@ REPORT = OUTPUT / "integrated_report.txt"
 
 STATEMENTS = [
     "AI use: built with Claude Code (Claude Opus 5.5) for code, tests and document drafts; the system "
-    "itself calls Purdue GenAI Studio to read NVIDIA's latest 10-Q. The analysis and the decision are "
-    "Drew Scheiderer's.",
+    "itself calls Purdue GenAI Studio (gpt-oss:120b) to read NVIDIA's latest 10-Q and, on the Ask page, to "
+    "explain the system's own results. The analysis and the decision are Drew Scheiderer's.",
     "Education, not investment advice.",
 ]
 
@@ -361,6 +361,120 @@ def market_lines(m):
     return lines
 
 
+def market_erp_anchor(corp_in, inv_in, data, hur, implied_pct, comps, shared_erp_pct, anchor=None):
+    """An independent source for the ERP: Damodaran's implied ERP for the whole S&P 500 on 1 Oct 2026.
+
+    Both engines are run at it: does NVDA's price clear the market's premium, and does the reserve still have a
+    passing mix if equities only earn what the market as a whole is priced to earn? The bases differ (his ERP
+    is over the 10-year T-bond on his date; ours over our own yields), so it is a cross-check, not an input.
+    """
+    src = market.load_market_erp() if anchor is None else anchor
+    if not src:
+        return None
+    a = src["anchor"]
+    erp = a["erp_pct"]
+    corp_at = corporate_action_at(corporate.apply_overrides(corp_in, {"equity_risk_premium": pct_to_decimal(erp)}), comps)
+    inv_at = investment_at(inv_in, data, erp)
+    breakeven = None if hur is None else hur["hurdle_erp_pct"]
+    # Re-based to this project's risk-free rates: same expected market return (his T-bond + his ERP), minus ours.
+    expected_market = a["tbond_pct"] + erp
+    rebased = {"corporate_rf": expected_market - decimal_to_pct(corp_in["risk_free"]),
+               "reserve_dgs10": expected_market - data["rates"]["DGS10"][1]}
+    methods = a["methods_pct"]
+    below = sorted(k for k, v in methods.items() if breakeven is not None and v < breakeven)
+    return {"date": a["date"], "erp_pct": erp, "expected_market_return_pct": expected_market, "rebased_pct": rebased,
+            "methods_below_breakeven": below, "methods_count": len(methods), "range_pct": a["range_pct"], "tbond_pct": a["tbond_pct"],
+            "methods_pct": a["methods_pct"], "source": src["source"], "url": src["url"], "file_sha256": src["file_sha256"],
+            "basis_note": src["basis_note"], "later": src.get("later", []), "verified_by_student": src.get("verified_by_student"),
+            "nvda_value_per_share": corp_at["value_per_share"], "nvda_rule": corp_at["action"],
+            "reserve_feasible": inv_at["feasible"], "reserve_weights_pct": inv_at["weights_pct"],
+            "vs_reserve_breakeven_pp": None if breakeven is None else erp - breakeven,
+            "vs_shared_pp": erp - shared_erp_pct,
+            "vs_nvda_implied_pp": None if implied_pct is None else erp - implied_pct,
+            "range_below_breakeven": None if breakeven is None else a["range_pct"][1] < breakeven,
+            "range_above_breakeven": None if breakeven is None else a["range_pct"][0] >= breakeven,
+            "caveats": ["An index ERP for the S&P 500 built on Damodaran's own cash-flow and growth estimates, not NVDA's.",
+                        "His premium is over the 10-year T-bond on his date; the re-based figures hold his expected market "
+                        "return fixed and subtract this project's own 10-year yields.",
+                        "The workbook was downloaded on 2 Dec 2026; past rows can be revised. Its SHA-256 is recorded.",
+                        "Evidence about the ERP judgment, not a recommendation."]}
+
+
+FRONTIER_BETAS = [0.8, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2, 2.4, 2.6]
+
+
+def _growth_path(corp_in, shift):
+    """corporate.reverse_dcf's convention: FY2027E held (half reported), FY2028E-FY2031E shifted uniformly."""
+    path = list(corp_in["revenue_growth"])
+    return path[:1] + [rate + shift for rate in path[1:]]
+
+
+def _fy2031_revenue(path):
+    revenue = corporate.FY2026_REVENUE
+    for rate in path:
+        revenue *= 1 + rate
+    return revenue
+
+
+def required_growth_shift(corp_in, hurdle_erp_pct, beta):
+    """The uniform FY2028E-FY2031E growth shift (decimal) at which NVDA's DCF value, at the reserve's break-even
+    ERP and this beta, equals today's price. None when no shift in [-30pp, +150pp] reaches the price."""
+    base = corporate.apply_overrides(corp_in, {"equity_risk_premium": pct_to_decimal(hurdle_erp_pct), "beta": beta})
+    value = lambda shift: corporate.value_per_share(corporate.apply_overrides(base, {"revenue_growth": _growth_path(base, shift)}))
+    return corporate._bisect(value, -0.30, 1.50, corp_in["price"])
+
+
+def reverse_stress(corp_in, hur, betas=FRONTIER_BETAS):
+    """What would have to be true for NVDA, at today's price, to pay the reserve's break-even ERP.
+
+    Two separate statements, everything else held at the base case (margins, cost ratios, capex intensity,
+    terminal growth, the bridge; the WACC's equity weight stays at today's price):
+      - beta alone: the beta at which the base forecast, discounted at the break-even ERP, is worth the price;
+      - growth: for each beta, the uniform FY2028E-FY2031E growth shift that makes it worth the price.
+    """
+    if hur is None or hur["hurdle_erp_pct"] is None:
+        return None
+    erp = hur["hurdle_erp_pct"]
+    grid = sorted(set(betas) | {corp_in["beta"], corporate.BLUME_BETA})
+    frontier = []
+    for b in grid:
+        shift = required_growth_shift(corp_in, erp, b)
+        path = None if shift is None else _growth_path(corp_in, shift)
+        frontier.append({"beta": b, "solved": shift is not None,
+                         "growth_shift_pp": None if shift is None else shift * 100,
+                         "fy2031_revenue": None if path is None else _fy2031_revenue(path)})
+    at = lambda b: next(r for r in frontier if abs(r["beta"] - b) < 1e-12)
+    at_erp = corporate.apply_overrides(corp_in, {"equity_risk_premium": pct_to_decimal(erp)})
+    beta_alone = corporate._bisect(lambda b: corporate.value_per_share(corporate.apply_overrides(at_erp, {"beta": b})),
+                                   0.05, 4.0, corp_in["price"])
+    return {"price": corp_in["price"], "price_date": corporate.MARKET["price_date"] if corp_in["price"] == corporate.MARKET["price"]
+            else "what-if price", "hurdle_erp_pct": erp, "frontier": frontier,
+            "at_base_beta": at(corp_in["beta"]), "at_blume_beta": at(corporate.BLUME_BETA),
+            "base_fy2031_revenue": _fy2031_revenue(corp_in["revenue_growth"]),
+            "beta_alone": beta_alone,
+            "held_fixed": "FY2027E growth (half reported), margins, cost ratios, capex intensity, terminal growth "
+                          "3%, the bridge, the risk-free rate; the WACC's equity weight at today's price"}
+
+
+def rolling_implied_erp(corp_in, prices, hurdle_erp_pct, start=None):
+    """The implied ERP at every close from the analysis date on (never before it), forecast and rates held."""
+    start = start or corporate.MARKET["price_date"]
+    rows = []
+    for date, close in prices or []:
+        if date < start:
+            continue
+        erp, bound = implied_equity_risk_premium(corporate.apply_overrides(corp_in, {"price": close}))
+        erp_pct = None if erp is None else decimal_to_pct(erp)
+        rows.append({"date": date, "close": close, "implied_erp_pct": erp_pct, "bound": bound,
+                     "meets": None if erp_pct is None else erp_pct >= hurdle_erp_pct - 1e-9})
+    solved = [r for r in rows if r["implied_erp_pct"] is not None]
+    closest = max(solved, key=lambda r: r["implied_erp_pct"]) if solved else None
+    return {"rows": rows, "start": start, "closest": closest,
+            "label": "price-only: forecast, beta and rates held as of the analysis date; the closest approach is "
+                     "identified after the fact",
+            "days_meeting": sum(1 for r in rows if r["meets"]), "days": len(rows)}
+
+
 # --------------------------------------------------------------------------- monitoring (GenAI)
 
 def monitored_corporate_action(corp_in, comps, monitoring):
@@ -397,8 +511,12 @@ def monitored_corporate_action(corp_in, comps, monitoring):
 
 # --------------------------------------------------------------------------- one integrated run
 
-def run(shared=None, corp_overrides=None, inv_overrides=None, monitoring="file"):
-    """Every integrated result the report, the frozen output and the app use, from one call."""
+def run(shared=None, corp_overrides=None, inv_overrides=None, monitoring="file", extras=False):
+    """Every integrated result the report, the frozen output and the app use, from one call.
+
+    extras=True adds the slower analyses (the reverse-stress frontier and the implied ERP at every close since
+    the analysis date). The app, the report and the freeze use them; quick what-ifs and the agent do not.
+    """
     shared = {**SHARED, **(shared or {})}
     corp_in, inv_in = component_inputs(shared, corp_overrides, inv_overrides)
     data = engine.load_data(inv_in)
@@ -415,10 +533,10 @@ def run(shared=None, corp_overrides=None, inv_overrides=None, monitoring="file")
         inv_implied = investment_at(inv_in, data, decimal_to_pct(ERP_SEARCH[0]))
     else:
         inv_implied = investment_at(inv_in, data, implied_pct) if implied_pct is not None else None
-    flag = contradiction(implied_pct, inv_base["feasible"], inv_implied, shared["equity_risk_premium_pct"],
-                         built["erp_floor"], bound)
 
     breakeven, breakeven_bound = reserve_breakeven_erp(inv_in, data, built["erp_floor"])
+    flag = contradiction(implied_pct, inv_base["feasible"], inv_implied, shared["equity_risk_premium_pct"],
+                         breakeven if breakeven_bound is None else built["erp_floor"], bound)
     hur = hurdle(corp_in, breakeven, implied_pct, bound)
     if hur is not None:
         hur.update(grid_stop_pct=built["erp_floor"], breakeven_bound=breakeven_bound,
@@ -440,6 +558,9 @@ def run(shared=None, corp_overrides=None, inv_overrides=None, monitoring="file")
         points.setdefault(built["erp_floor"], "reserve stop level (0.05 grid)")
     if breakeven is not None and breakeven_bound is None:
         points.setdefault(breakeven, "reserve break-even (exact)")
+    anchor_src = market.load_market_erp()
+    if anchor_src:
+        points.setdefault(anchor_src["anchor"]["erp_pct"], f"market-wide (Damodaran, {anchor_src['anchor']['date']})")
     if implied_pct is not None:
         points.setdefault(implied_pct, "implied by NVDA's price")
     erp_map = []
@@ -468,6 +589,10 @@ def run(shared=None, corp_overrides=None, inv_overrides=None, monitoring="file")
                  "investment_erp_floor_pct": built["erp_floor"]},
         "hurdle": hur, "value_curve": value_curve(corp_in, CURVE_ERPS_PCT),
         "market": market_update(corp_in, hur, inv_in, data),
+        "market_erp": market_erp_anchor(corp_in, inv_in, data, hur, implied_pct, comps, shared["equity_risk_premium_pct"]),
+        "reverse_stress": reverse_stress(corp_in, hur) if extras else None,
+        "rolling": (rolling_implied_erp(corp_in, market.load_prices(), hur["hurdle_erp_pct"])
+                    if extras and hur is not None and hur["hurdle_erp_pct"] is not None else None),
         "contradiction": flag, "erp_map": erp_map,
         "monitoring": mon, "monitored_corporate": monitored,
         "checks": all_checks, "all_checks_passed": all(c["passed"] for c in all_checks),
@@ -540,6 +665,16 @@ def visible_output(res):
             "price_change_needed_pct": _round(res["hurdle"]["price_change_needed_pct"], 2),
             "erp_offered_by_price_pct": _round(res["hurdle"]["offered_erp_pct"], 4),
         },
+        "market_wide_erp": None if res.get("market_erp") is None else {
+            k: (_round(v, 4) if isinstance(v, float) else v) for k, v in res["market_erp"].items()},
+        "reverse_stress": None if not res.get("reverse_stress") else {
+            **{k: v for k, v in res["reverse_stress"].items() if k not in ("frontier",)},
+            "frontier": [{k: (_round(v, 4) if isinstance(v, float) else v) for k, v in f.items()}
+                         for f in res["reverse_stress"]["frontier"]]},
+        "implied_erp_since_analysis": None if not res.get("rolling") else {
+            "label": res["rolling"]["label"], "days": res["rolling"]["days"], "days_meeting": res["rolling"]["days_meeting"],
+            "closest": res["rolling"]["closest"],
+            "rows": [{**r, "implied_erp_pct": _round(r["implied_erp_pct"], 4)} for r in res["rolling"]["rows"]]},
         "market_since_analysis": None if res.get("market") is None else {
             "note": "Valuation not re-dated: forecast, beta and rates stay as of the analysis; only the price changes.",
             "prices_source": res["market"]["meta"],
@@ -605,8 +740,19 @@ def report(res):
               f"  Stop levels: ERP below {investment.pct(built['erp_floor'])}; CPI above {investment.pct(built['inflation_ceiling'])}",
               "", "HURDLE -- investment output passed to the corporate engine"]
     lines += hurdle_lines(res["hurdle"])
+    lines += ["", "INDEPENDENT ERP SOURCE -- Damodaran's implied ERP for the S&P 500"]
+    lines += anchor_lines(res.get("market_erp"))
+    if res.get("reverse_stress"):
+        lines += ["", "REVERSE STRESS -- what would have to be true for NVDA to pay the reserve's ERP"]
+        lines += reverse_lines(res["reverse_stress"])
     lines += ["", "MARKET SINCE THE ANALYSIS (after the as-of date; the valuation is not re-dated)"]
     lines += market_lines(res.get("market"))
+    if res.get("rolling"):
+        ro = res["rolling"]
+        c = ro["closest"]
+        lines.append(f"  Implied ERP at every close since {ro['start']} ({ro['days']} closes; {ro['label']}): met the "
+                     f"reserve's ERP on {ro['days_meeting']}; closest {c['implied_erp_pct']:.2f}% on {c['date']} "
+                     f"at {_money(c['close'])}." if c else "  Implied ERP not solved at any close.")
     lines += ["", "REVERSE LINK -- corporate output passed to the investment engine"]
     if link["implied_erp_pct"] is not None:
         at = link["investment_at_implied_erp"]
@@ -637,6 +783,9 @@ def report(res):
               f"  System for decision use: {c['system_verdict'] or 'not yet recorded'}",
               f"  Committee ask: {c['committee_ask'] or 'not yet recorded'}",
               "", f"All checks passed: {res['all_checks_passed']}"]
+    open_items = readiness(res)
+    if open_items:
+        lines += ["", f"OPEN STUDENT ITEMS ({len(open_items)}; not part of the checks)"] + [f"  - {i}" for i in open_items]
     return "\n".join(lines)
 
 
@@ -666,6 +815,55 @@ def hurdle_lines(h):
         lines.append(f"  NVDA DOES NOT MEET the reserve's ERP: the price offers {offered}; it would have to fall "
                      f"{-h['price_change_needed_pct']:.1f}% to {_money(h['hurdle_price'])}.")
     return lines
+
+
+def anchor_lines(m):
+    if m is None:
+        return ["  No market-wide ERP saved. Run: python market.py --erp"]
+    rb = m["rebased_pct"]
+    lines = [f"  {m['date']}: {m['erp_pct']:.2f}% over the T-bond ({m['tbond_pct']:.2f}%); his methods range "
+             f"{m['range_pct'][0]:.2f}% to {m['range_pct'][1]:.2f}%; {len(m['methods_below_breakeven'])} of "
+             f"{m['methods_count']} below the reserve's break-even.",
+             f"  Re-based to this project's yields: {rb['corporate_rf']:.2f}% (corporate risk-free) and "
+             f"{rb['reserve_dgs10']:.2f}% (reserve DGS10).",
+             f"  At {m['erp_pct']:.2f}%: NVDA value {_money(m['nvda_value_per_share'])} -> {m['nvda_rule']}; reserve: "
+             + (_mix(m["reserve_weights_pct"]) if m["reserve_feasible"] else "no mix meets the mandate") + "."]
+    if m.get("verified_by_student") is None:
+        lines.append("  Not yet checked by the student against the workbook (data/market_erp.json, verified_by_student).")
+    return lines
+
+
+def reverse_lines(r):
+    b = r["at_base_beta"]
+    lines = [f"  At {_money(r['price'])} ({r['price_date']}) and the reserve's {r['hurdle_erp_pct']:.2f}% ERP, holding "
+             "everything else at the base case:"]
+    if r["beta_alone"] is not None:
+        lines.append(f"  Beta alone: the base forecast is worth the price only at beta {r['beta_alone']:.2f} "
+                     "(own estimate 2.216; Blume 1.815).")
+    if b["solved"]:
+        lines.append(f"  Growth alone at beta {b['beta']:.3f}: FY2031 revenue of {b['fy2031_revenue'] / 1e3:,.0f}B, "
+                     f"against {r['base_fy2031_revenue'] / 1e3:,.0f}B in the base forecast "
+                     f"({b['growth_shift_pp']:+.1f}pp a year on FY2028E-FY2031E growth). One of many paths.")
+    lines.append(f"  Held fixed: {r['held_fixed']}.")
+    return lines
+
+
+def readiness(res):
+    """Student-owned items still open (shown, never blocking the freeze)."""
+    import re
+    items = []
+    if (res.get("market_erp") or {}).get("verified_by_student") is None:
+        items.append("data/market_erp.json: verified_by_student is empty (check the Damodaran workbook yourself)")
+    for path in ("docs/agent-glossary.json", "docs/agent-golden-set.json"):
+        f = ROOT / path
+        if f.exists() and re.search(r'"status":\s*"(DRAFT|STARTER)', f.read_text(encoding="utf-8")):
+            items.append(f"{path}: still marked DRAFT/STARTER")
+    if not any(res["committee"].values()):
+        items.append("integration.COMMITTEE: the recommendation is not recorded")
+    doc = ROOT / "docs" / "validation-and-ai-use.md"
+    if doc.exists() and "(Drew" in doc.read_text(encoding="utf-8"):
+        items.append("docs/validation-and-ai-use.md: '(Drew' placeholders remain")
+    return items
 
 
 def freeze(res):
@@ -735,7 +933,7 @@ def main(argv=None):
         raise SystemExit("Refusing to freeze a changed-input run; freeze the base only.")
     shared, corp, inv = parse_sets(sets)
     try:
-        res = run(shared, corp, inv)
+        res = run(shared, corp, inv, extras=True)
     except SharedInputError as error:
         raise SystemExit(f"Integrated run refused: {error}")
     print(report(res))

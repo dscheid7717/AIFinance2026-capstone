@@ -31,6 +31,7 @@ See [`reuse-log.md`](reuse-log.md).
 | NVIDIA 10-Q Q2 FY2027 | SEC EDGAR, acc. 0001045810-26-000075 | filed 2026-08-26 | corporate FY2027E revenue; GenAI known-answer test |
 | NVDA daily closes 1 Oct to 1 Dec 2026 | Yahoo Finance via `yfinance`, unadjusted (`data/nvda_prices.csv`) | fetched 2026-12-01 | after the as-of date: market comparison only, never the valuation |
 | NVIDIA 8-Ks: CEO resignation; Q3 FY2027 results (Ex. 99.1); CEO reinstatement | SEC EDGAR, acc. 0001045810-26-000082, -000088, -000090 (`data/nvda_events.json`) | filed 2026-11-12, 11-17, 11-23 | after the as-of date: context in the market comparison |
+| Damodaran implied ERP, S&P 500, monthly (`ERPbymonth.xlsx`) | pages.stern.nyu.edu/~adamodar, saved as `data/damodaran_ERPbymonth.xlsx` (SHA-256 in `data/market_erp.json`) | row 1 Oct 2026 (headline "ERP (T12m)" 3.70%); downloaded 2026-12-02 | independent ERP cross-check; 1 Nov and 1 Dec rows comparison only |
 | NVIDIA 10-Q Q1 FY2027 | SEC EDGAR, acc. 0001045810-26-000052 (`data/nvda_q1_fy2027_10q.txt`) | filed 2026-05-20 | checking when the H200 charge first appeared (challenge case); not read by the GenAI component |
 | NVDA, AMD, AVGO prices; 10-year Treasury (^TNX) 5.19% | Yahoo Finance via `yfinance` | close 2026-10-14 | corporate price, risk-free, comps |
 | AMD and Broadcom 10-Ks | SEC XBRL company facts | FY2025 | corporate comps |
@@ -102,7 +103,7 @@ See [`reuse-log.md`](reuse-log.md).
 
 ## Cross-component test
 
-Three parts, all in `test_integration.py` and all run before every freeze.
+Five parts, all in `test_integration.py` and all run before every freeze.
 
 1. **Failure of a shared input (the run stops).** `shared_input_checks()` raises `SharedInputError`,
    and no result is produced, if:
@@ -135,6 +136,23 @@ Three parts, all in `test_integration.py` and all run before every freeze.
      two cases an independent review found (a price implying 4.84%, and a reserve that passes at 3%).
    - What it is: a consistency test, not a forecast. It asks whether NVDA offers the equity premium the
      reserve's own plan relies on. The 4.80% is a floor the reserve needs, not an estimate of the market ERP.
+4. **An independent source for the ERP (Damodaran, S&P 500).** His implied ERP on 1 Oct 2026 is 3.70% over the
+   10-year T-bond (5.29%). Holding his expected market return (8.99%) fixed and subtracting this project's yields
+   gives 3.80% (corporate risk-free) and 4.01% (reserve 10-year). His six methods range from 3.30% to 5.67%;
+   five are below the reserve's 4.80% (only the smoothed one is above). Run through both engines at 3.70%: NVDA is
+   worth $100.74 (WATCH/DEFER) and the reserve has no passing mix. The headline column was checked against his
+   published 1 Jan (4.23%) and 1 Mar (4.37%) 2026 figures; the saved file re-parses offline to the same values
+   and its SHA-256 matches (`MarketWideErp` tests). Caveats: an index ERP on his own estimates; different
+   risk-free bases (stated, not adjusted); the workbook can be revised. _(Drew: check the 1 Oct row yourself and
+   set `verified_by_student` in `data/market_erp.json`.)_
+5. **Reverse stress test.** At $221.30 and the reserve's 4.80% ERP, holding everything else at the base case:
+   beta alone would have to be 0.53; or, at beta 2.216, FY2028E-FY2031E growth would need to be 43.5pp a year
+   higher, for FY2031 revenue of about $2.27T against $622B (one of many paths; FY2027E, margins, capex
+   intensity and 3% terminal growth held). Tests: every solved point re-values NVDA at the price; the required
+   growth rises with beta; the own-beta point equals `corporate.reverse_dcf` run at 4.80% (`ReverseStress`).
+- **Decision monitor.** The implied ERP at each of the 34 closes from 14 Oct to 1 Dec 2026 (price-only; inputs
+  held as of 14 Oct): it never reached 4.80%; the closest was 2.78% on 20 Nov, identified after the fact. Tests:
+  no close before 14 Oct; the end points equal the frozen 1.15% and the latest 2.03% (`RollingImpliedErp`).
 
 ## Validation register
 

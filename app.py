@@ -30,7 +30,7 @@ BASE_ERP = integration.SHARED["equity_risk_premium_pct"]
 @st.cache_data(show_spinner="Running both engines…")
 def _run(erp_pct, monitoring_stamp):
     # monitoring_stamp is only a cache key: a new GenAI reading or filing reruns the integration.
-    return integration.run({"equity_risk_premium_pct": erp_pct})
+    return integration.run({"equity_risk_premium_pct": erp_pct}, extras=True)
 
 
 def _reset_erp():
@@ -157,6 +157,14 @@ def committee_page():
                       + ("still short of" if not res["market"]["points"][-1]["meets_reserve_erp"] else "now meets")
                       + f" the reserve's {ui.fmt_pct(res['market']['hurdle_erp_pct'])}.",
              "source": "Yahoo Finance; same engines"}] if res.get("market") else []),
+        *([{"item": "Market-wide ERP (independent source)",
+             "status": "warn" if not res["market_erp"]["reserve_feasible"] else "pass",
+             "pill_text": ui.fmt_pct(res["market_erp"]["erp_pct"]),
+             "basis": f"Damodaran's implied ERP for the S&P 500 on {ui.fmt_date(res['market_erp']['date'])}; "
+                      f"{len(res['market_erp']['methods_below_breakeven'])} of {res['market_erp']['methods_count']} of his "
+                      f"methods are below the reserve's {ui.fmt_pct(h['hurdle_erp_pct'])}. At {ui.fmt_pct(res['market_erp']['erp_pct'])} "
+                      + ("the reserve has no passing mix." if not res["market_erp"]["reserve_feasible"] else "the reserve still has a mix."),
+             "source": "Damodaran workbook, saved"}] if res.get("market_erp") and h else []),
         {"item": "10-Q monitoring", "status": mon_status, "pill_text": mon_pill, "basis": mon_basis,
          "source": "10-Q, GenAI, guard-verified" if mon.get("status") == "accepted" else "genai.py"},
     ]
@@ -210,6 +218,18 @@ def committee_page():
             ui.chart(ui.price_history_chart(mkt["prices"], pts["analysis"]["date"], low_dcf, high_dcf, mkt["break_even_price"],
                                             [{"date": r["date"], "close": r["close"], "label": labels[r["point"]]} for r in mkt["points"]],
                                             mkt["events"]))
+            ro = res.get("rolling")
+            if ro and ro["closest"]:
+                ui.section("Implied ERP at every close")
+                anchor = res.get("market_erp")
+                steps = ([{"date": anchor["date"], "erp_pct": anchor["erp_pct"]}]
+                         + [{"date": l["date"], "erp_pct": l["erp_pct"], "later": True} for l in anchor["later"]]) if anchor else []
+                ui.chart(ui.rolling_erp_chart(ro["rows"], mkt["hurdle_erp_pct"], steps, mkt["events"]))
+                c = ro["closest"]
+                ui.note(f"{ro['days']} closes since {ui.fmt_date(ro['start'])}; the price met the reserve's ERP on "
+                        f"{ro['days_meeting']}. Closest: {ui.fmt_pct(c['implied_erp_pct'])} on {ui.fmt_date(c['date'])} at "
+                        f"{ui.fmt_money(c['close'])}, identified after the fact. Price-only: forecast, beta and rates held as "
+                        "of the analysis date. Slate steps: Damodaran's market-wide ERP by month (dashed after the as-of date).")
             names = {"analysis": "Analysis date", "low": "Lowest close since", "latest": "Latest close"}
             ui.table([{"key": "point", "label": "Point", "align": "left"}, {"key": "date", "label": "Date"},
                       {"key": "close", "label": "Close, USD"}, {"key": "chg", "label": "vs analysis"},
@@ -262,6 +282,62 @@ def committee_page():
                 ui.kv([("Price test", f"{ui.fmt_money(price)} vs {ui.fmt_money(h['hurdle_price'])} break-even price"),
                        ("ERP test", f"{ui.fmt_pct(h['offered_erp_pct'])} vs {ui.fmt_pct(h['hurdle_erp_pct'])} required"),
                        ("Both agree", "yes" if integration.hurdle_agrees(h) else "NO: see checks")])
+
+    # ------------------------------------------------------------------ 6b. independent ERP source
+    me = res.get("market_erp")
+    if me and h and h["meets"] is not None:
+        below = len(me["methods_below_breakeven"])
+        title = (f"The market as a whole was priced {'below' if me['erp_pct'] < h['hurdle_erp_pct'] else 'above'} the reserve's "
+                 f"{ui.fmt_pct(h['hurdle_erp_pct'])} on {ui.fmt_date(me['date'])}: {ui.fmt_pct(me['erp_pct'])}")
+        with ui.panel("anchor", title, "Damodaran's implied equity risk premium for the S&P 500, an independent source",
+                      source="Damodaran"):
+            left, right = st.columns([3, 2], gap="small")
+            with left:
+                ui.table([{"key": "erp", "label": "ERP"}, {"key": "what", "label": "Measure", "align": "left"},
+                          {"key": "nvda", "label": "NVDA value, USD"},
+                          {"key": "res", "label": "Reserve", "align": "left", "kind": "pill"}],
+                         [{"erp": ui.fmt_pct(me["erp_pct"]), "what": f"Market-wide, {ui.fmt_date(me['date'])} (his headline)",
+                           "nvda": ui.fmt_money(me["nvda_value_per_share"]),
+                           "res": ("pass", "MIX") if me["reserve_feasible"] else ("fail", "NO MIX")},
+                          {"erp": ui.fmt_pct(me["rebased_pct"]["corporate_rf"]), "what": "Re-based to the corporate risk-free rate",
+                           "nvda": None, "res": None},
+                          {"erp": ui.fmt_pct(me["rebased_pct"]["reserve_dgs10"]), "what": "Re-based to the reserve's 10-year yield",
+                           "nvda": None, "res": None},
+                          {"erp": ui.fmt_pct(h["hurdle_erp_pct"]), "what": "Reserve break-even", "nvda": ui.fmt_money(h["value_at_hurdle"]),
+                           "res": ("pass", "MIX")},
+                          {"erp": ui.fmt_pct(h["offered_erp_pct"]), "what": "Implied by NVDA's price", "nvda": ui.fmt_money(price),
+                           "res": None}], highlight={0})
+            with right:
+                ui.kv([("His methods", f"{ui.fmt_pct(me['range_pct'][0])} to {ui.fmt_pct(me['range_pct'][1])}"),
+                       ("Below the reserve's break-even", f"{below} of {me['methods_count']}"),
+                       ("Later months", ", ".join(f"{ui.fmt_pct(l['erp_pct'])} ({ui.fmt_date(l['date'])})" for l in me["later"])
+                        + " · comparison only"),
+                       ("Checked by the student", "yes" if me.get("verified_by_student") else "not yet")])
+            ui.note(" ".join(me["caveats"]) + f" Source: {me['url']} (SHA-256 {me['file_sha256'][:12]}…).")
+
+    # ------------------------------------------------------------------ 6c. reverse stress
+    rs = res.get("reverse_stress")
+    if rs and rs["at_base_beta"]["solved"]:
+        b = rs["at_base_beta"]
+        mult = b["fy2031_revenue"] / rs["base_fy2031_revenue"]
+        with ui.panel("reverse", f"To pay the reserve's {ui.fmt_pct(rs['hurdle_erp_pct'])} at {ui.fmt_money(rs['price'])}, NVDA's "
+                                 f"FY2031 revenue would need to be {mult:.1f}× the base forecast",
+                      f"Reverse stress at the {ui.fmt_date(integration.corporate.MARKET['price_date'])} price: FY2031 revenue "
+                      "needed (USD bn) at each beta", source="Corporate engine"):
+            left, right = st.columns([3, 2], gap="small")
+            with left:
+                ui.chart(ui.frontier_chart(rs["frontier"], integration.corporate.BASE_INPUTS["beta"],
+                                           integration.corporate.BLUME_BETA, rs["base_fy2031_revenue"] / 1e3))
+            with right:
+                bl = rs["at_blume_beta"]
+                ui.kv([("Growth alone, own beta 2.216", f"${b['fy2031_revenue'] / 1e3:,.0f}B FY2031 revenue "
+                                                         f"({ui.fmt_delta(b['growth_shift_pp'], ' pp/yr')} on FY2028E–FY2031E)"),
+                       ("Growth alone, Blume beta 1.815", f"${bl['fy2031_revenue'] / 1e3:,.0f}B ({ui.fmt_delta(bl['growth_shift_pp'], ' pp/yr')})"
+                        if bl["solved"] else "not reachable"),
+                       ("Base forecast", f"${rs['base_fy2031_revenue'] / 1e3:,.0f}B FY2031 revenue"),
+                       ("Beta alone", f"{rs['beta_alone']:.2f}, with the base forecast" if rs["beta_alone"] else "not reachable")])
+                ui.note(f"One of many paths: a uniform shift to FY2028E–FY2031E growth, FY2027E held. Held fixed: "
+                        f"{rs['held_fixed']}.")
 
     # ------------------------------------------------------------------ 7. valuation range
     valid = all(cases[k]["value_per_share"] is not None for k in ("low", "base", "high"))

@@ -1,6 +1,6 @@
 {
   "statements": [
-    "AI use: built with Claude Code (Claude Opus 5.5) for code, tests and document drafts; the system itself calls Purdue GenAI Studio to read NVIDIA's latest 10-Q. The analysis and the decision are Drew Scheiderer's.",
+    "AI use: built with Claude Code (Claude Opus 5.5) for code, tests and document drafts; the system itself calls Purdue GenAI Studio (gpt-oss:120b) to read NVIDIA's latest 10-Q and, on the Ask page, to explain the system's own results. The analysis and the decision are Drew Scheiderer's.",
     "Education, not investment advice."
   ],
   "system": "Integrated Financial Analysis System -- NVDA valuation (corporate) + foundation reserve (investment)",
@@ -78,6 +78,414 @@
     "nvda_meets_the_reserve_erp": false,
     "price_change_needed_pct": -63.05,
     "erp_offered_by_price_pct": 1.1527
+  },
+  "market_wide_erp": {
+    "date": "2026-10-01",
+    "erp_pct": 3.7,
+    "expected_market_return_pct": 8.99,
+    "rebased_pct": {
+      "corporate_rf": 3.8,
+      "reserve_dgs10": 4.01
+    },
+    "methods_below_breakeven": [
+      "ERP (Net Cash Yield)",
+      "ERP (Normalized)",
+      "ERP (T12 m with sustainable payout)",
+      "ERP (T12m)",
+      "ERP (T12m) with adj riskfree rate"
+    ],
+    "methods_count": 6,
+    "range_pct": [
+      3.3,
+      5.67
+    ],
+    "tbond_pct": 5.29,
+    "methods_pct": {
+      "ERP (T12m)": 3.7,
+      "ERP (T12 m with sustainable payout)": 4.2,
+      "ERP (T12m) with adj riskfree rate": 3.92,
+      "ERP (Smoothed)": 5.67,
+      "ERP (Normalized)": 3.3,
+      "ERP (Net Cash Yield)": 3.4
+    },
+    "source": "Aswath Damodaran, implied equity risk premium for the S&P 500, monthly ('ERPbymonth.xlsx')",
+    "url": "https://pages.stern.nyu.edu/~adamodar/pc/implprem/ERPbymonth.xlsx",
+    "file_sha256": "eab7e0b1d446c4aa16d70df0288be286e0f599c327d68da6e51ef45b04f5bb11",
+    "basis_note": "Damodaran's ERP is over the 10-year T-bond on his date (5.29% on 1 Oct 2026); this project's ERP is over its own 10-year yields (5.19% on 14 Oct for the corporate side, 4.98% on 29 Oct for the reserve). The bases differ by date and source and are not adjusted.",
+    "later": [
+      {
+        "date": "2026-11-01",
+        "erp_pct": 3.79,
+        "tbond_pct": 4.94
+      },
+      {
+        "date": "2026-12-01",
+        "erp_pct": 3.97,
+        "tbond_pct": 4.96
+      }
+    ],
+    "verified_by_student": null,
+    "nvda_value_per_share": 100.7383,
+    "nvda_rule": "WATCH/DEFER",
+    "reserve_feasible": false,
+    "reserve_weights_pct": null,
+    "vs_reserve_breakeven_pp": -1.1016,
+    "vs_shared_pp": -1.3,
+    "vs_nvda_implied_pp": 2.5473,
+    "range_below_breakeven": false,
+    "range_above_breakeven": false,
+    "caveats": [
+      "An index ERP for the S&P 500 built on Damodaran's own cash-flow and growth estimates, not NVDA's.",
+      "His premium is over the 10-year T-bond on his date; the re-based figures hold his expected market return fixed and subtract this project's own 10-year yields.",
+      "The workbook was downloaded on 2 Dec 2026; past rows can be revised. Its SHA-256 is recorded.",
+      "Evidence about the ERP judgment, not a recommendation."
+    ]
+  },
+  "reverse_stress": {
+    "price": 221.3,
+    "price_date": "2026-10-14",
+    "hurdle_erp_pct": 4.801632066583261,
+    "at_base_beta": {
+      "beta": 2.216,
+      "solved": true,
+      "growth_shift_pp": 43.512018620967865,
+      "fy2031_revenue": 2273450.357518375
+    },
+    "at_blume_beta": {
+      "beta": 1.815,
+      "solved": true,
+      "growth_shift_pp": 34.73631888628005,
+      "fy2031_revenue": 1807030.8831363919
+    },
+    "base_fy2031_revenue": 622377.1772181601,
+    "beta_alone": 0.5319971825927495,
+    "held_fixed": "FY2027E growth (half reported), margins, cost ratios, capex intensity, terminal growth 3%, the bridge, the risk-free rate; the WACC's equity weight at today's price",
+    "frontier": [
+      {
+        "beta": 0.8,
+        "solved": true,
+        "growth_shift_pp": 8.6419,
+        "fy2031_revenue": 834206.6283
+      },
+      {
+        "beta": 1.0,
+        "solved": true,
+        "growth_shift_pp": 14.4434,
+        "fy2031_revenue": 1003980.4594
+      },
+      {
+        "beta": 1.2,
+        "solved": true,
+        "growth_shift_pp": 19.8434,
+        "fy2031_revenue": 1184123.3975
+      },
+      {
+        "beta": 1.4,
+        "solved": true,
+        "growth_shift_pp": 24.9301,
+        "fy2031_revenue": 1375003.0495
+      },
+      {
+        "beta": 1.6,
+        "solved": true,
+        "growth_shift_pp": 29.7658,
+        "fy2031_revenue": 1577007.2241
+      },
+      {
+        "beta": 1.8,
+        "solved": true,
+        "growth_shift_pp": 34.3963,
+        "fy2031_revenue": 1790539.8458
+      },
+      {
+        "beta": 1.815,
+        "solved": true,
+        "growth_shift_pp": 34.7363,
+        "fy2031_revenue": 1807030.8831
+      },
+      {
+        "beta": 2.0,
+        "solved": true,
+        "growth_shift_pp": 38.8561,
+        "fy2031_revenue": 2016018.5099
+      },
+      {
+        "beta": 2.2,
+        "solved": true,
+        "growth_shift_pp": 43.1723,
+        "fy2031_revenue": 2253873.9611
+      },
+      {
+        "beta": 2.216,
+        "solved": true,
+        "growth_shift_pp": 43.512,
+        "fy2031_revenue": 2273450.3575
+      },
+      {
+        "beta": 2.4,
+        "solved": true,
+        "growth_shift_pp": 47.3659,
+        "fy2031_revenue": 2504548.0075
+      },
+      {
+        "beta": 2.6,
+        "solved": true,
+        "growth_shift_pp": 51.4541,
+        "fy2031_revenue": 2768493.9544
+      }
+    ]
+  },
+  "implied_erp_since_analysis": {
+    "label": "price-only: forecast, beta and rates held as of the analysis date; the closest approach is identified after the fact",
+    "days": 34,
+    "days_meeting": 0,
+    "closest": {
+      "date": "2026-11-20",
+      "close": 125.53,
+      "implied_erp_pct": 2.7817803406715385,
+      "bound": null,
+      "meets": false
+    },
+    "rows": [
+      {
+        "date": "2026-10-14",
+        "close": 221.3,
+        "implied_erp_pct": 1.1527,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-10-15",
+        "close": 217.23,
+        "implied_erp_pct": 1.1927,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-10-16",
+        "close": 214.13,
+        "implied_erp_pct": 1.2242,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-10-19",
+        "close": 217.09,
+        "implied_erp_pct": 1.1941,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-10-20",
+        "close": 216.47,
+        "implied_erp_pct": 1.2004,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-10-21",
+        "close": 221.97,
+        "implied_erp_pct": 1.1463,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-10-22",
+        "close": 212.21,
+        "implied_erp_pct": 1.2442,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-10-23",
+        "close": 210.96,
+        "implied_erp_pct": 1.2574,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-10-26",
+        "close": 216.0,
+        "implied_erp_pct": 1.2051,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-10-27",
+        "close": 217.94,
+        "implied_erp_pct": 1.1857,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-10-28",
+        "close": 215.38,
+        "implied_erp_pct": 1.2114,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-10-29",
+        "close": 213.66,
+        "implied_erp_pct": 1.2291,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-10-30",
+        "close": 204.64,
+        "implied_erp_pct": 1.3266,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-11-02",
+        "close": 202.06,
+        "implied_erp_pct": 1.3561,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-11-03",
+        "close": 206.69,
+        "implied_erp_pct": 1.3037,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-11-04",
+        "close": 200.13,
+        "implied_erp_pct": 1.3786,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-11-05",
+        "close": 181.6,
+        "implied_erp_pct": 1.6195,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-11-06",
+        "close": 186.64,
+        "implied_erp_pct": 1.5493,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-11-09",
+        "close": 178.67,
+        "implied_erp_pct": 1.6622,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-11-10",
+        "close": 168.89,
+        "implied_erp_pct": 1.8153,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-11-11",
+        "close": 173.73,
+        "implied_erp_pct": 1.7374,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-11-12",
+        "close": 166.19,
+        "implied_erp_pct": 1.8608,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-11-13",
+        "close": 162.85,
+        "implied_erp_pct": 1.9191,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-11-16",
+        "close": 156.14,
+        "implied_erp_pct": 2.0438,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-11-17",
+        "close": 155.46,
+        "implied_erp_pct": 2.057,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-11-18",
+        "close": 150.96,
+        "implied_erp_pct": 2.1476,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-11-19",
+        "close": 145.98,
+        "implied_erp_pct": 2.2544,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-11-20",
+        "close": 125.53,
+        "implied_erp_pct": 2.7818,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-11-23",
+        "close": 165.05,
+        "implied_erp_pct": 1.8804,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-11-24",
+        "close": 155.38,
+        "implied_erp_pct": 2.0586,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-11-25",
+        "close": 149.3,
+        "implied_erp_pct": 2.1824,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-11-27",
+        "close": 150.49,
+        "implied_erp_pct": 2.1574,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-11-30",
+        "close": 152.55,
+        "implied_erp_pct": 2.115,
+        "bound": null,
+        "meets": false
+      },
+      {
+        "date": "2026-12-01",
+        "close": 156.67,
+        "implied_erp_pct": 2.0335,
+        "bound": null,
+        "meets": false
+      }
+    ]
   },
   "market_since_analysis": {
     "note": "Valuation not re-dated: forecast, beta and rates stay as of the analysis; only the price changes.",
@@ -185,7 +593,7 @@
   },
   "contradiction": {
     "flagged": true,
-    "text": "NVDA's price implies an ERP of 1.15%. At that ERP the reserve has no mix that meets its mandate (it needs at least 4.85%), while at the shared 5.00% it does. The two decisions rest on a 5.00% ERP that NVDA's market price does not support. This holds NVDA's beta and forecast fixed: the same price is consistent with a 5.00% ERP if beta is much lower or growth much higher than the base case (see the corporate reverse DCF)."
+    "text": "NVDA's price implies an ERP of 1.15%. At that ERP the reserve has no mix that meets its mandate (it needs at least 4.80%), while at the shared 5.00% it does. The two decisions rest on a 5.00% ERP that NVDA's market price does not support. This holds NVDA's beta and forecast fixed: the same price is consistent with a 5.00% ERP if beta is much lower or growth much higher than the base case (see the corporate reverse DCF)."
   },
   "erp_map": [
     {
@@ -195,6 +603,14 @@
       "investment_weights_pct": null,
       "corporate_action": "BREAK-EVEN (value = price)",
       "corporate_value_per_share": 221.3
+    },
+    {
+      "erp_pct": 3.7,
+      "label": "market-wide (Damodaran, 2026-10-01)",
+      "investment_feasible": false,
+      "investment_weights_pct": null,
+      "corporate_action": "WATCH/DEFER",
+      "corporate_value_per_share": 100.74
     },
     {
       "erp_pct": 4.8016,

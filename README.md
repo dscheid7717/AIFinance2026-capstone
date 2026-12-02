@@ -48,6 +48,11 @@ not need to run code.
   conversion, if their 10-year Treasury yields differ by more than 25bp, or if their as-of dates are more
   than a month apart. It **flags a contradiction** when the implied ERP leaves the reserve with no
   mandate-passing mix.
+- **An independent ERP source.** Damodaran's implied ERP for the whole S&P 500 on 1 Oct 2026 (3.70%, read
+  from his saved monthly workbook) is run through both engines. At that ERP the reserve has no passing mix:
+  the reserve needs a premium the market as a whole was not priced to pay (5 of his 6 methods are below 4.80%).
+- **Reverse stress test.** What would have to be true for NVDA, at $221.30, to pay the reserve's 4.80%: beta
+  0.53 with the base forecast, or FY2031 revenue of about $2.27T (3.7× the base forecast) at its own beta.
 - **Market since the analysis.** `market.py` saves NVDA's daily closes after the 14 Oct analysis date, and the
   integrated run re-tests the same engines at the latest close and at the lowest close since. The valuation
   is not re-dated: only the price changes. Three SEC 8-Ks in the window are recorded from the filings.
@@ -70,6 +75,8 @@ not need to run code.
 | ERP implied by NVDA's price (beta 2.216 held) | **1.15%** (cost of equity 7.74%) |
 | Reserve at the implied ERP | **no mix meets the mandate** (the reserve needs an ERP of at least 4.80%; Project 2's grid stop level is 4.85%) |
 | Contradiction | **flagged**: both components rest on a 5% ERP that NVDA's market price does not support |
+| Market-wide ERP (Damodaran, 1 Oct 2026) | **3.70%** (re-based to this project's yields: 3.80% / 4.01%); his methods range 3.30–5.67%. At 3.70% NVDA is worth $100.74 and the reserve has **no passing mix** |
+| Reverse stress at $221.30 and 4.80% | beta **0.53** with the base forecast, or FY2031 revenue **$2.27T** vs $622B at beta 2.216 (one of many paths) |
 | NVDA since the analysis | **−29.2%** to $156.67 on 1 Dec 2026 (low $125.53 on 20 Nov, −43.3%). At the latest close the price implies 2.03% (2.78% at the low): still below the reserve's 4.80%, so the verdict is unchanged. The rule stays WATCH/DEFER, and even the low stays above the DCF high case |
 
 ## Run it
@@ -108,6 +115,7 @@ Other commands (on Windows, start each with `.venv\Scripts\python` instead of `p
 | `python integration.py` | prints the integrated result (about one second) |
 | `python integration.py --set inv.vol_cap=9` | one changed input, printed but never frozen; prefixes `shared.`, `corp.`, `inv.` |
 | `python integration.py --freeze` | runs all four test suites, then rewrites `output/` only if they pass |
+| `python market.py --erp` | re-reads the saved Damodaran workbook into `data/market_erp.json` (no network) |
 | `python market.py --fetch` | saves NVDA's daily closes since 1 Oct 2026 (Yahoo Finance) to `data/nvda_prices.csv` |
 | `python -m unittest test_integration test_genai test_ui -v` | 82 tests: shared inputs, the hurdle, the reverse link, the contradiction, the monitoring rule, the AI guard, the display formatters |
 | `cd corporate; ..\.venv\Scripts\python -m unittest test_project -v` | Project 1's 27 tests (same for `investment`; on macOS/Linux use `../.venv/bin/python`) |
@@ -126,7 +134,7 @@ Copy `.env.example` to `.env` and fill in the values locally. `.env` is git-igno
 | `app.py` | the combined Streamlit app; the Committee page, plus the two component pages |
 | `integration.py` | the shared ERP, the hurdle, the reverse link, the shared-input checks, the contradiction, the monitoring rule, the frozen output |
 | `genai.py` | the GenAI component: EDGAR download, prompt, GenAI Studio call, guard, trigger rules |
-| `market.py` | NVDA's closes since the analysis date and the 8-K filings in that window (`data/nvda_prices.*`, `data/nvda_events.json`) |
+| `market.py` | NVDA's closes since the analysis date, the 8-K filings in that window, and Damodaran's market-wide ERP (`data/nvda_prices.*`, `data/nvda_events.json`, `data/damodaran_ERPbymonth.xlsx`, `data/market_erp.json`) |
 | `ui.py`, `test_ui.py` | the design system all three pages share (colours, type, panels, tables, charts, number formats); display only, no finance |
 | `components.py` | loads the two components side by side (both name their engine `analysis.py`) |
 | `test_integration.py`, `test_genai.py` | capstone tests |
@@ -147,6 +155,9 @@ What was reused from Projects 1 and 2, and every change made to it, is in
   their 10-Ks.
 - **Reserve:** monthly prices 2021-10 to 2026-10 (Yahoo Finance); yields DTB3, DGS7, DGS10,
   BAMLC0A0CMEY and CPI (CPIAUCSL) from the ALFRED vintage of 2026-10-30.
+- **Independent ERP source:** Damodaran's monthly implied ERP workbook (pages.stern.nyu.edu/~adamodar), downloaded
+  2 Dec 2026, SHA-256 in `data/market_erp.json`; the 1 Oct 2026 row is used (before the as-of date); 1 Nov and
+  1 Dec 2026 rows are shown as comparison only.
 - **After the as-of date (comparison only, never in the valuation):** NVDA daily closes 1 Oct to 1 Dec 2026
   (Yahoo Finance, fetched 1 Dec 2026); NVIDIA 8-Ks filed 12, 17 and 23 Nov 2026 (SEC EDGAR).
 - **Monitoring:** NVIDIA's latest 10-Q on EDGAR when `genai.py --fetch` runs. On 2026-12-01 that is

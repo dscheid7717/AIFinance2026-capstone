@@ -572,3 +572,63 @@ def price_history_chart(prices, analysis_date, dcf_low, dcf_high, break_even=Non
         layers += [alt.Chart(pts).mark_point(color=T["data1"], stroke=T["surface"], strokeWidth=2, size=80).encode(x=x, y=y, tooltip=tip),
                    alt.Chart(pts).mark_text(align="center", dy=-12, color=T["text"]).encode(x=x, y=y, text="t:N")]
     return alt.layer(*layers).properties(height=height)
+
+
+def frontier_chart(frontier, base_beta, blume_beta, base_fy2031_bn, height=300):
+    """Reverse stress: FY2031 revenue NVDA would need (USD bn) at each beta, against the base forecast (slate rule)."""
+    import pandas as pd
+    df = pd.DataFrame([{"beta": f["beta"], "rev": f["fy2031_revenue"] / 1e3, "shift": f["growth_shift_pp"]}
+                       for f in frontier if f["solved"]])
+    x = alt.X("beta:Q", title="Beta", scale=alt.Scale(zero=False, nice=False, padding=12))
+    y = alt.Y("rev:Q", title=None, axis=alt.Axis(orient="right", format="$,.0f", labelExpr="'$' + format(datum.value, ',.0f') + 'B'"),
+              scale=alt.Scale(domain=[0, df["rev"].max() * 1.12], nice=False))
+    tip = [alt.Tooltip("beta:Q", format=".3f", title="Beta"), alt.Tooltip("rev:Q", format="$,.0f", title="FY2031 revenue, $B"),
+           alt.Tooltip("shift:Q", format="+.1f", title="Growth shift, pp/yr")]
+    base = pd.DataFrame({"rev": [base_fy2031_bn], "beta": [df["beta"].min()], "t": [f"Base forecast ${base_fy2031_bn:,.0f}B"]})
+    marks = df[df["beta"].isin([base_beta, blume_beta])].copy()
+    marks["t"] = marks["beta"].map(lambda b: f"Own beta {b:.3f}" if abs(b - base_beta) < 1e-9 else f"Blume {b:.3f}")
+    return alt.layer(
+        alt.Chart(base).mark_rule(color=T["data2"], strokeDash=[4, 4]).encode(y="rev:Q"),
+        alt.Chart(base).mark_text(align="left", dx=4, dy=-8, color=T["text2"]).encode(x="beta:Q", y="rev:Q", text="t:N"),
+        alt.Chart(df).mark_line(color=T["data1"]).encode(x=x, y=y, tooltip=tip),
+        alt.Chart(marks).mark_point(color=T["data1"], stroke=T["surface"], strokeWidth=2, size=90).encode(x=x, y=y, tooltip=tip),
+        alt.Chart(marks).mark_text(align="right", dx=-10, dy=-8, color=T["text"]).encode(x=x, y=y, text="t:N"),
+    ).properties(height=height)
+
+
+def rolling_erp_chart(rows, hurdle_erp, anchor_steps=(), events=(), height=280):
+    """Implied ERP at each close since the analysis date vs the reserve's break-even (brass) and the market-wide
+    ERP as monthly steps (slate; months after the as-of date dashed)."""
+    import pandas as pd
+    df = pd.DataFrame([{"date": r["date"], "erp": r["implied_erp_pct"], "close": r["close"]} for r in rows if r["implied_erp_pct"] is not None])
+    top = max(df["erp"].max(), hurdle_erp, *(a["erp_pct"] for a in anchor_steps)) * 1.15 if anchor_steps else max(df["erp"].max(), hurdle_erp) * 1.15
+    x = alt.X("date:T", title=None, axis=alt.Axis(format="%d %b", labelAngle=0, tickCount=7))
+    y = alt.Y("erp:Q", title=None, scale=alt.Scale(domain=[0, top], nice=False),
+              axis=alt.Axis(orient="right", labelExpr="format(datum.value, '.1f') + '%'"))
+    first, last = df["date"].iloc[0], df["date"].iloc[-1]
+    hr = pd.DataFrame({"erp": [hurdle_erp], "date": [first], "t": [f"Reserve needs {fmt_pct(hurdle_erp)}"]})
+    layers = [alt.Chart(hr).mark_rule(color=T["accent"]).encode(y="erp:Q"),
+              alt.Chart(hr).mark_text(align="left", dx=4, dy=-7, color=T["accent"]).encode(x="date:T", y="erp:Q", text="t:N")]
+    if anchor_steps:
+        steps = []
+        for i, a in enumerate(anchor_steps):
+            start = max(a["date"], first)
+            end = anchor_steps[i + 1]["date"] if i + 1 < len(anchor_steps) else last
+            if end < first:
+                continue
+            steps.append({"date": start, "date2": min(end, last), "erp": a["erp_pct"], "later": a.get("later", False),
+                          "t": f"Market-wide {fmt_pct(a['erp_pct'])}" + (" (later, comparison only)" if a.get("later") else "")})
+        st_df = pd.DataFrame(steps)
+        layers += [alt.Chart(st_df).mark_rule(color=T["data2"], strokeWidth=2).encode(
+                       x="date:T", x2="date2:T", y="erp:Q", strokeDash=alt.condition("datum.later", alt.value([4, 3]), alt.value([1, 0])),
+                       tooltip=["t:N"]),
+                   alt.Chart(st_df.iloc[:1]).mark_text(align="left", dx=4, dy=-7, color=T["text2"]).encode(x="date:T", y="erp:Q", text="t:N")]
+    if events:
+        ev = pd.DataFrame([{"date": e["date"], "t": e["label"]} for e in events])
+        layers += [alt.Chart(ev).mark_rule(color=T["hairline_strong"]).encode(x="date:T", tooltip=["t:N"])]
+    tip = [alt.Tooltip("date:T", format="%d %b %Y", title="Date"), alt.Tooltip("erp:Q", format=".2f", title="Implied ERP, %"),
+           alt.Tooltip("close:Q", format="$,.2f", title="Close")]
+    layers += [alt.Chart(df).mark_line(color=T["data1"]).encode(x=x, y=y, tooltip=tip),
+               alt.Chart(df).mark_point(color=T["data1"], size=18, filled=True).encode(x=x, y=y, tooltip=tip)]
+    return alt.layer(*layers).properties(height=height)
+
