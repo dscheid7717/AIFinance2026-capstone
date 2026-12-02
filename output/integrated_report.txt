@@ -76,8 +76,9 @@ COMMITTEE RECOMMENDATION (Drew's; docs/decision-memo.md)
 
 All checks passed: True
 
-OPEN STUDENT ITEMS (4; not part of the checks)
+OPEN STUDENT ITEMS (5; not part of the checks)
   - data/market_erp.json: verified_by_student is empty (check the Damodaran workbook yourself)
   - docs/agent-glossary.json: still marked DRAFT/STARTER
+  - docs/agent-golden-set.json: still marked DRAFT/STARTER
   - integration.COMMITTEE: the recommendation is not recorded
   - docs/validation-and-ai-use.md: '(Drew' placeholders remain

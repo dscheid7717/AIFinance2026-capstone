@@ -56,6 +56,10 @@ not need to run code.
 - **Market since the analysis.** `market.py` saves NVDA's daily closes after the 14 Oct analysis date, and the
   integrated run re-tests the same engines at the latest close and at the lowest close since. The valuation
   is not re-dated: only the price changes. Three SEC 8-Ks in the window are recorded from the filings.
+- **Ask the analysis (a guarded AI agent).** A fourth page where the committee asks questions in plain English.
+  GenAI Studio (gpt-oss:120b) may answer only by calling the system's own functions; code then checks every
+  number, citation and decision word against those results and refuses any recommendation (the decision is
+  Drew's). Without a key it answers preset questions from the same functions (offline mode).
 - **GenAI monitoring.** `genai.py` asks GenAI Studio to read NVIDIA's latest 10-Q. Every quote and number
   in the reply is checked against the filing before code applies the corporate triggers to it.
 
@@ -117,7 +121,8 @@ Other commands (on Windows, start each with `.venv\Scripts\python` instead of `p
 | `python integration.py --freeze` | runs all four test suites, then rewrites `output/` only if they pass |
 | `python market.py --erp` | re-reads the saved Damodaran workbook into `data/market_erp.json` (no network) |
 | `python market.py --fetch` | saves NVDA's daily closes since 1 Oct 2026 (Yahoo Finance) to `data/nvda_prices.csv` |
-| `python -m unittest test_integration test_genai test_ui -v` | 82 tests: shared inputs, the hurdle, the reverse link, the contradiction, the monitoring rule, the AI guard, the display formatters |
+| `python -m unittest test_integration test_genai test_ui test_agent -v` | 133 tests: shared inputs, the hurdle, the reverse link, the contradiction, the independent ERP source, the reverse stress test, the monitor, the monitoring rule, both AI guards, the display formatters |
+| `python agent.py --ask "..."` / `--eval` | asks the agent one question / runs the golden set live and writes `output/agent_eval.json` (needs `GENAI_STUDIO_API_KEY`) |
 | `cd corporate; ..\.venv\Scripts\python -m unittest test_project -v` | Project 1's 27 tests (same for `investment`; on macOS/Linux use `../.venv/bin/python`) |
 | `python genai.py --fetch` | downloads NVIDIA's latest 10-Q from SEC EDGAR (needs `SEC_USER_AGENT` in `.env`) |
 | `python genai.py --run` | calls GenAI Studio on it and saves the guarded reading (needs `GENAI_STUDIO_API_KEY`) |
@@ -134,6 +139,8 @@ Copy `.env.example` to `.env` and fill in the values locally. `.env` is git-igno
 | `app.py` | the combined Streamlit app; the Committee page, plus the two component pages |
 | `integration.py` | the shared ERP, the hurdle, the reverse link, the shared-input checks, the contradiction, the monitoring rule, the frozen output |
 | `genai.py` | the GenAI component: EDGAR download, prompt, GenAI Studio call, guard, trigger rules |
+| `agent.py`, `agent_page.py`, `test_agent.py` | the "Ask the analysis" agent: tools over the system's functions, the tool-calling loop, the answer guard, offline mode, the page and its tests |
+| `docs/agent-glossary.json`, `docs/agent-golden-set.json` | the definitions the agent page shows, and the evaluation questions (Drew's to edit) |
 | `market.py` | NVDA's closes since the analysis date, the 8-K filings in that window, and Damodaran's market-wide ERP (`data/nvda_prices.*`, `data/nvda_events.json`, `data/damodaran_ERPbymonth.xlsx`, `data/market_erp.json`) |
 | `ui.py`, `test_ui.py` | the design system all three pages share (colours, type, panels, tables, charts, number formats); display only, no finance |
 | `components.py` | loads the two components side by side (both name their engine `analysis.py`) |
@@ -173,6 +180,8 @@ What was reused from Projects 1 and 2, and every change made to it, is in
 - NVDA's WACC rests almost entirely on beta (raw 2.216 vs Blume 1.815). The forecast opens on the
   January 2026 balance sheet.
 - The GenAI reading covers only the facts and triggers listed in `genai.py`.
+- The agent's guard checks numbers, citations and decision words, not the reasoning that joins them: an answer
+  can pass with correct numbers and a wrong explanation. Its live evaluation needs a key and can vary run to run.
 - The market update changes only the price. The forecast, beta and rates stay as of 14 Oct, even though Q3
   FY2027 results (17 Nov) and a CEO resignation and reinstatement (11 and 22 Nov) came after. The filings
   record what happened; the system does not attribute any day's price move to them.

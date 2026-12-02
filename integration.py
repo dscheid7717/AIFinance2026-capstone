@@ -870,7 +870,7 @@ def freeze(res):
     if not res["all_checks_passed"]:
         raise SystemExit("Refusing to freeze: a check failed.")
     suites = [(ROOT / "corporate", "test_project"), (ROOT / "investment", "test_project"),
-              (ROOT, "test_integration"), (ROOT, "test_genai"), (ROOT, "test_ui")]
+              (ROOT, "test_integration"), (ROOT, "test_genai"), (ROOT, "test_ui"), (ROOT, "test_agent")]
     for folder, suite in suites:
         if subprocess.run([sys.executable, "-m", "unittest", suite, "-q"], cwd=folder).returncode != 0:
             raise SystemExit(f"Refusing to freeze: {suite} in {folder.name} failed.")

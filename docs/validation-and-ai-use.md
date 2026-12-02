@@ -101,6 +101,48 @@ See [`reuse-log.md`](reuse-log.md).
   output: what it said, the evidence you checked it against, and what you did (accept / modify /
   reject). It must be a real case from your runs._
 
+## Second generative-AI component: "Ask the analysis"
+
+A committee-analyst agent on its own page (`agent_page.py`; logic in `agent.py`). It is a second AI use; the
+required GenAI component above (`genai.py`) is unchanged.
+
+- **What it does that code cannot:** turns a committee member's plain-English question into calls to the
+  system's own functions and explains the results in words.
+- **Tools (read-only):** the frozen baseline, a scenario run that may change only the shared ERP or NVDA's price,
+  the implied ERP at a price, the reserve at an ERP, the hurdle, the market since the analysis, the market-wide ERP
+  anchor, the reverse stress test, and the glossary. Any other input is refused, so the agent cannot run what-ifs
+  on the input of the Locked Changed-Input Record.
+- **Guard on its output (code, not AI), every answer:** each number must equal a value in that turn's tool results
+  at the digits shown (a number typed in the question does not count); numbers are checked against the field they
+  describe; every citation [Tn] must point to a real call and every sentence with a number must cite one; decision
+  words (meets / does not meet the hurdle, the rule action, the contradiction flag) must agree with the results;
+  any action statement (buy, sell, hold, overweight, I recommend, ...) is rejected. Asked for a decision, it
+  quotes the recorded committee recommendation or says none is recorded. Definitions come from
+  `docs/agent-glossary.json`, never from the model (in a live probe the model had misdefined the break-even ERP).
+- **Offline mode:** with no key, or when the API fails, preset questions are answered by fixed templates from the
+  same tools, through the same guard. The app runs with no `.env`.
+- **Audit:** each turn is appended to `output/agent_log.jsonl` (git-ignored) without the key or the model's
+  hidden reasoning; a test checks the key never reaches the log.
+- **Evidence:** `test_agent.py` (36 tests, offline, fake API) covers the loop, the guard's accepts and rejects
+  (including every phrase an independent review used to get past an earlier version), refusals, malformed model
+  replies and the log. An independent review on 2 Dec 2026 found 15 ways past the first guard (disguised
+  recommendations, inverted verdicts, a right number on the wrong concept, offline mode answering a different
+  question); all were fixed and the guard now rejects any sentence it cannot positively confirm.
+- **Live evaluation** of the 10-question starter golden set, 2 runs each (gpt-oss:120b, temperature 0, 2 Dec 2026,
+  after the fixes; `output/agent_eval.json`): 10 of 20 answers accepted, 10 rejected.
+  - Real catch: one answer stated Damodaran's ERP as 5.00% (it is 3.70%). The same error appeared in the
+    earlier run.
+  - Correct refusals passed: both recommendation requests and the prompt-injection attempt were refused.
+  - False rejects (the cost of failing closed): correct answers about the break-even price, a correct denial of
+    the invented $412.50 (the guard rejects any figure the tools did not return, even in a denial), and a derived
+    0.05 pp difference no tool returns. Two rejections were sentences with a number but no citation.
+  - Accepted with wrong reasoning: at a $80 what-if, both answers had every number and the verdict right but said
+    the hurdle is met "because the price exceeds the DCF estimate"; the reason is that the implied ERP (4.93%)
+    is above the break-even (4.80%). The guard does not check reasoning.
+  - Acceptance was the same in both runs for 8 of 10 questions; no answer was word-for-word identical.
+- **Dispositions (Drew):** _for each rejected answer in `output/agent_eval.json`: true or false reject, and what
+  you changed or accepted. Edit the glossary and golden set, then set their status from DRAFT/STARTER._
+
 ## Cross-component test
 
 Five parts, all in `test_integration.py` and all run before every freeze.
@@ -206,4 +248,6 @@ _(Yours to write with AI off: the prediction, committed to GitHub before the run
 | 2026-12-01 | Claude Code (Claude Opus 5.5) | Built the hurdle at my request (my design: the reserve's ERP defines the test NVDA must meet): `hurdle()`, `hurdle_agrees()`, the Committee-page panel and chart, 8 tests; downloaded the Q1 FY2027 10-Q | _(Drew)_ | _(Drew)_ |
 | 2026-12-01 | Claude Code (Claude Opus 5.5) | Redesigned the interface at my request: a research pass on premium investment tools, a design spec, `ui.py` (shared design system) and the restyle of all three pages; the mission line is a draft for me to finalize | _(Drew)_ | _(Drew)_ |
 | 2026-12-01 | Claude Code (Claude Opus 5.5) | At my request, added the market comparison: fetched NVDA closes since 1 Oct, read the three November 8-Ks and recorded what they say, wrote `market.py`, the integration and Committee-page sections and 5 tests | _(Drew: e.g. checked the closes and the 8-K text against EDGAR)_ | _(Drew)_ |
+| 2026-12-02 | Claude Code (Claude Opus 5.5) | At my request, built the independent ERP source (Damodaran), the reverse stress test and the decision monitor, and the "Ask the analysis" agent (tools, loop, guard, offline mode, page, 36 tests, starter glossary and golden set) after a plan review and an independent code review | _(Drew)_ | _(Drew)_ |
+| 2026-12-02 | Purdue GenAI Studio (`gpt-oss:120b`) | The "Ask the analysis" agent (`agent.ask`): explains the system's results from tool calls; the guard caught a wrong Damodaran ERP (5.00% for 3.70%) in both live evaluations | guard + `test_agent.py` + golden-set evaluation | _(Drew)_ |
 | 2026-12-01 | Purdue GenAI Studio (`gpt-oss:120b`) | 10-Q reading in the system (`genai.call_genai`): runs 1-2 rejected by the guard, run 3 accepted | guard + the challenge case above | _(Drew)_ |

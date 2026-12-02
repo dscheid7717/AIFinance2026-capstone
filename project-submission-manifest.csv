@@ -1,6 +1,6 @@
 item,required,location_or_url,title,duration_or_as_of,timestamp_index,access_checked,frozen_or_commit_id,notes
 repository,yes,,,,,,,
-ai_component,yes,,,,,,,"genai.py, function call_genai() (prompt: build_prompt(); guard: guard()); location = GitHub link to genai.py once the repo is pushed"
+ai_component,yes,,,,,,,"Required component: genai.py, call_genai() (prompt: build_prompt(); guard: guard()). Second component: agent.py, ask() (guard: guard()); page agent_page.py. Validation evidence: docs/validation-and-ai-use.md. Location = GitHub links to both files"
 decision_memo,yes,,,,,,,docs/decision-memo.md
 validation_and_ai_use,yes,,,,,,,docs/validation-and-ai-use.md
 launch_post,yes,,,,,,,docs/launch-post.md

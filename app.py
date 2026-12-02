@@ -6,6 +6,7 @@ Run from the capstone folder:   streamlit run app.py
                    behind them, what would change the view, and the checks
   NVDA valuation   Project 1's NVDA valuation page (corporate/app.py)
   Reserve          Project 2's foundation-reserve page (investment/app.py)
+  Ask the analysis the guarded committee-analyst agent (agent_page.py)
 
 The app computes no finance itself. Every number comes from integration.run(), which calls the two
 component engines; the frozen copy is output/integrated_visible_output.json. ui.py holds the design
@@ -69,7 +70,8 @@ def committee_page():
                        "Reserve pages have their own what-if controls and start from the base inputs.")
 
     stamp = tuple(f.stat().st_mtime if f.exists() else 0 for f in (genai.RECORD, genai.FILING_TEXT, genai.FILING_META,
-                                                          integration.market.PRICES, integration.market.EVENTS))
+                                                          integration.market.PRICES, integration.market.EVENTS,
+                                                          integration.market.MARKET_ERP))
     try:
         res = _run(erp, stamp)
     except integration.SharedInputError as error:
@@ -457,5 +459,6 @@ pages = st.navigation([
     st.Page(committee_page, title="Committee", icon=":material/gavel:", default=True),
     st.Page("corporate/app.py", title="NVDA valuation", icon=":material/query_stats:", url_path="corporate"),
     st.Page("investment/app.py", title="Reserve", icon=":material/account_balance:", url_path="investment"),
+    st.Page("agent_page.py", title="Ask the analysis", icon=":material/forum:", url_path="ask"),
 ], position="top")
 pages.run()

@@ -1,0 +1,72 @@
+{
+  "status": "DRAFT - Drew to review and edit",
+  "note": "Definitions the 'Ask the analysis' page shows beside an answer, so defined terms come from this file and never from the model's own words. Drafted by Claude Code from the docstrings in integration.py and corporate/analysis.py; values (4.80%, 1.15%, ...) come from the tools, not from here.",
+  "terms": {
+    "break_even_erp": {
+      "term": "Break-even ERP (the reserve's hurdle ERP)",
+      "aliases": ["break-even ERP", "breakeven ERP", "hurdle ERP", "reserve's ERP", "reserve needs"],
+      "definition": "The lowest equity risk premium at which the foundation reserve still has a mix that passes its mandate, solved exactly by bisection on the investment engine's own feasibility test. It is the investment output passed to the corporate engine as the hurdle NVDA must offer.",
+      "source": "integration.reserve_breakeven_erp, integration.hurdle"
+    },
+    "reserve_stop_level": {
+      "term": "Reserve stop level (0.05 grid)",
+      "aliases": ["stop level", "0.05 grid", "grid stop"],
+      "definition": "Project 2's ERP stop level: the lowest ERP on its 0.05-point grid from 3% to 7% at which the reserve has a passing mix. The exact break-even ERP lies within the 0.05 points below it.",
+      "source": "investment/analysis.py build(); integration.reserve_breakeven_erp"
+    },
+    "implied_erp": {
+      "term": "Implied ERP (the ERP NVDA's price offers)",
+      "aliases": ["implied ERP", "implied equity risk premium", "price implies", "ERP implied", "offered ERP"],
+      "definition": "The ERP at which the corporate DCF value per share equals NVDA's market price, with beta and the operating forecast held fixed. It is evidence about how NVDA is priced, not an estimate of the market-wide ERP.",
+      "source": "integration.implied_equity_risk_premium"
+    },
+    "hurdle": {
+      "term": "Meets the hurdle",
+      "aliases": ["hurdle"],
+      "definition": "NVDA meets the reserve's hurdle when its price is at or below its DCF value at the break-even ERP, which is the same as the ERP its price implies being at least the break-even ERP. The run checks this three ways (price vs value, implied vs break-even ERP, and the reserve engine at the implied ERP).",
+      "source": "integration.hurdle, integration.hurdle_agrees"
+    },
+    "break_even_price": {
+      "term": "Break-even price",
+      "aliases": ["break-even price", "breakeven price", "hurdle price"],
+      "definition": "The NVDA price at which the price equals the DCF value at the break-even ERP. It is solved as a fixed point because the WACC weights equity at the market price, so the value moves slightly with the price.",
+      "source": "integration.hurdle"
+    },
+    "contradiction_flag": {
+      "term": "Contradiction flag",
+      "aliases": ["contradiction"],
+      "definition": "Raised when the two components point different ways: the ERP implied by NVDA's price removes the reserve's passing mix while the shared ERP keeps it (or the reverse). It holds beta and the forecast fixed, so the same price is also consistent with the shared ERP if beta is much lower or growth much higher than the base case.",
+      "source": "integration.contradiction"
+    },
+    "shared_erp": {
+      "term": "Shared ERP",
+      "aliases": ["shared ERP", "shared equity risk premium"],
+      "definition": "The one equity risk premium judgment both engines use: the corporate CAPM cost of equity (as a decimal) and the reserve's VT expected return (in percent). It is set once and converted once; a per-component ERP is refused.",
+      "source": "integration.component_inputs, integration.SHARED"
+    },
+    "market_erp_anchor": {
+      "term": "Market-wide ERP anchor (Damodaran)",
+      "aliases": ["Damodaran", "market-wide ERP", "market-wide", "anchor"],
+      "definition": "Aswath Damodaran's implied ERP for the whole S&P 500 on his monthly sheet, run through both engines as an independent cross-check, not an input. His ERP is over the 10-year T-bond on his date; this project's ERP is over its own yields, so the bases differ and are not adjusted. Values dated after the analysis are comparison only.",
+      "source": "integration.market_erp_anchor, data/market_erp.json"
+    },
+    "reverse_stress": {
+      "term": "Reverse stress test (what would have to be true)",
+      "aliases": ["reverse stress", "would have to be true", "growth shift", "beta alone"],
+      "definition": "At today's price and the break-even ERP: the beta at which the base forecast is worth the price (beta alone), and for each beta the uniform FY2028E-FY2031E revenue growth shift that makes it worth the price, FY2027E and everything else held at the base case.",
+      "source": "integration.reverse_stress, integration.required_growth_shift"
+    },
+    "rule_action": {
+      "term": "Corporate rule action (INITIATE, WATCH/DEFER, DO NOT INITIATE)",
+      "aliases": ["WATCH/DEFER", "DO NOT INITIATE", "INITIATE", "rule action"],
+      "definition": "Project 1's written decision rule. INITIATE when the price is at or below the DCF value. WATCH/DEFER when the price is above it but NVDA trades below every admitted peer on EV/EBITDA, the earnings behind that multiple persist and gross margin holds. Otherwise DO NOT INITIATE. It is the rule's output, not the committee's recommendation, which is Drew's.",
+      "source": "corporate/analysis.py decide()"
+    },
+    "market_since": {
+      "term": "Market since the analysis",
+      "aliases": ["since the analysis", "latest close", "lowest close"],
+      "definition": "The same engines re-run at later NVDA closes. Only the price changes: the forecast, beta, rates and balance sheet stay as of the analysis date, so these points are comparison only, after the as-of date.",
+      "source": "integration.market_update"
+    }
+  }
+}
