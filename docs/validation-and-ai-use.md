@@ -221,7 +221,19 @@ the hand checks above are.
 
 ## Locked Changed-Input Record
 
-_(Yours to write with AI off: the prediction, committed to GitHub before the run, then the result.)_
+**Changed input:** the shared equity risk premium, from 5% to 3%
+(`python integration.py --set shared.equity_risk_premium_pct=3`).
+
+**Prediction (Drew, committed before the run, 2026-12-05):**
+
+1. As the shared ERP is lowered, NVDA moves closer to meeting the reserve's hurdle: the price fall needed for
+   it to pass gets smaller. At an ERP of 3%, the gap will be about 3/5 of the gap at 5% (roughly a 38% fall
+   needed, against 63.1% at 5%).
+2. NVDA's decision rule stays WATCH/DEFER.
+3. NVDA still does not meet the reserve's hurdle.
+4. With a lower ERP, the reserve's mix shifts toward VT: VT's weight rises above its 65% base weight.
+
+**Result:** _(after the run)_
 
 ## Limitations
 
@@ -250,4 +262,5 @@ _(Yours to write with AI off: the prediction, committed to GitHub before the run
 | 2026-12-01 | Claude Code (Claude Opus 5.5) | At my request, added the market comparison: fetched NVDA closes since 1 Oct, read the three November 8-Ks and recorded what they say, wrote `market.py`, the integration and Committee-page sections and 5 tests | _(Drew: e.g. checked the closes and the 8-K text against EDGAR)_ | _(Drew)_ |
 | 2026-12-02 | Claude Code (Claude Opus 5.5) | At my request, built the independent ERP source (Damodaran), the reverse stress test and the decision monitor, and the "Ask the analysis" agent (tools, loop, guard, offline mode, page, 36 tests, starter glossary and golden set) after a plan review and an independent code review | _(Drew)_ | _(Drew)_ |
 | 2026-12-02 | Purdue GenAI Studio (`gpt-oss:120b`) | The "Ask the analysis" agent (`agent.ask`): explains the system's results from tool calls; the guard caught a wrong Damodaran ERP (5.00% for 3.70%) in both live evaluations | guard + `test_agent.py` + golden-set evaluation | _(Drew)_ |
+| 2026-12-05 | Claude Code (Claude Opus 5.5) | Tightened the wording of my Locked Changed-Input prediction; the input, the claims and the numbers are mine, and it did not run or judge the prediction | I compared the wording with what I dictated before committing | accepted |
 | 2026-12-01 | Purdue GenAI Studio (`gpt-oss:120b`) | 10-Q reading in the system (`genai.call_genai`): runs 1-2 rejected by the guard, run 3 accepted | guard + the challenge case above | _(Drew)_ |
