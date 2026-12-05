@@ -6,14 +6,11 @@
 > decision are mine.
 > **Education, not investment advice.**
 
-_Drafting note (delete when done): Claude Code drafted the factual sections (as-of boundary, data
-ledger, component design, tests). Drew must check them and write the parts marked **(Drew)**._
-
 ## Decision, version and as-of boundary
 
 - **Decision:** the action for the committee on NVDA and on the reserve's portfolio process, with its
   conditions, and whether to approve, revise, defer or reject this system for decision use.
-- **Version:** the commit that froze `output/integrated_visible_output.json` _(fill in the commit id)_.
+- **Version:** the commit that froze `output/integrated_visible_output.json` `3a98eee` (2026-12-05).
 - **As-of boundary:** NVDA market data is the 2026-10-14 close; the reserve uses the ALFRED vintage of
   2026-10-30. Nothing published later enters either valuation, with one disclosed exception carried over from Project 2: fund expense ratios were read on 2026-11-10 and are assumed unchanged. The GenAI monitoring reads the latest
   10-Q on EDGAR when it is run, as evidence after the as-of date. It never changes the frozen inputs,
@@ -47,7 +44,7 @@ See [`reuse-log.md`](reuse-log.md).
 - **File and function:** `genai.py`, `call_genai()` (the GenAI Studio call). `build_prompt()` writes the
   request and `guard()` checks the reply.
 - **Route:** Purdue GenAI Studio API, `https://genai.rcac.purdue.edu/api/chat/completions`, model
-  _(fill in: the model id you ran, from `python genai.py --models`)_, temperature 0. Manual protocol if
+  `gpt-oss:120b` (listed by `python genai.py --models` on 2026-12-01), temperature 0. Manual protocol if
   the API fails: `python genai.py --manual-prompt` writes the exact prompt; the pasted reply is checked by
   the same guard with `--manual-check`.
 - **Work the code cannot do:** read the filing as written and judge whether NVIDIA's **export-control**
@@ -97,9 +94,22 @@ See [`reuse-log.md`](reuse-log.md).
   and purchase obligations, which the prompt's own definition of "breached" covers; runs 2 and 3 quoted
   only the licensing sentence, though the charge is in the same paragraph (line 768 of
   `data/nvda_latest_10q.txt`).
-- **Challenge or correction (Drew):** _the documented case where you challenged or corrected the AI's
-  output: what it said, the evidence you checked it against, and what you did (accept / modify /
-  reject). It must be a real case from your runs._
+- **Challenge or correction (mine):** the export-control judgment.
+  - **What the AI said:** all three runs judged export controls "weakened". The prompt defines "breached" as a
+    new restriction that materially reduces data-center revenue or caused a charge, and the filing reports a
+    $0.4 billion H200 charge for excess inventory and purchase obligations (line 768 of
+    `data/nvda_latest_10q.txt`). Runs 2 and 3 quoted only the licensing sentence, not the charge.
+  - **My challenge:** I first thought the charge was new this quarter and caused by the new tariffs. The Q2
+    filing only says "during the first half", so I checked the Q1 FY2027 10-Q (`data/nvda_q1_fy2027_10q.txt`,
+    filed 2026-05-20). It discloses the H200 licenses and the 25% tariff (lines 685 and 938) but no charge.
+    The charge is therefore new in Q2, but the tariff was not: what changed in Q2 is that the PRC restricted
+    the sales, and the filing attributes the charge to H200 demand diminishing.
+  - **Disposition: accept "weakened".** The charge is $0.4 billion against $72.1 billion of gross profit in
+    the quarter (about 0.6%), and licensed H200 shipments are under 1% of Data Center revenue, so I do not
+    judge it a material reduction. The trigger stays "weakened", and NVDA's rule stays WATCH/DEFER.
+  - **A second, smaller correction (caught by code):** runs 1 and 2 built a prior-year revenue quote that is
+    not in the filing (the model dropped a column from line 91); the guard rejected both, and a prompt rule
+    fixed it in run 3 (run record above).
 
 ## Second generative-AI component: "Ask the analysis"
 
@@ -140,7 +150,7 @@ required GenAI component above (`genai.py`) is unchanged.
     the hurdle is met "because the price exceeds the DCF estimate"; the reason is that the implied ERP (4.93%)
     is above the break-even (4.80%). The guard does not check reasoning.
   - Acceptance was the same in both runs for 8 of 10 questions; no answer was word-for-word identical.
-- **Dispositions (Drew, 2026-12-05):** I reviewed all 10 rejected answers in `output/agent_eval.json`:
+- **Dispositions (mine, 2026-12-05):** I reviewed all 10 rejected answers in `output/agent_eval.json`:
 
   | Question | Why the guard rejected it | Disposition |
   |---|---|---|
@@ -227,7 +237,7 @@ Five parts, all in `test_integration.py` and all run before every freeze.
 | GenAI Studio null body or 429 is retried; an auth error is not | 3 tests with a fake server | OK |
 | Combined app: all three pages render with no exception, inside the app and run alone; the ERP what-if and reset work | Streamlit `AppTest`, 2026-12-01 | OK |
 | Display formatters: true minus signs, dashes for missing values, signed deltas, escaped text | 7 tests in `test_ui.py` | OK |
-| **Hand checks (Drew)** | recomputed by hand, week of 1 Dec 2026: (a) 7.74% = 5.19% + 2.216 × 1.15%; (b) 0.05 ↔ 5.0 conversion; (c) one guard rejection on a reply I edited myself; (d) 1 − 81.76 / 221.30 = 63.1% | OK (all four) |
+| **Hand checks (mine)** | recomputed by hand, week of 1 Dec 2026: (a) 7.74% = 5.19% + 2.216 × 1.15%; (b) 0.05 ↔ 5.0 conversion; (c) one guard rejection on a reply I edited myself; (d) 1 − 81.76 / 221.30 = 63.1% | OK (all four) |
 
 The tests were drafted with Claude Code. Under the AI Boundary Card they are not evidence on their own;
 the hand checks above are.
@@ -237,7 +247,8 @@ the hand checks above are.
 **Changed input:** the shared equity risk premium, from 5% to 3%
 (`python integration.py --set shared.equity_risk_premium_pct=3`).
 
-**Prediction (Drew, committed before the run, 2026-12-05):**
+**Prediction (committed before the run, 2026-12-05).** The input, the claims and the numbers are mine, made
+with AI off; Claude Code tightened the wording only (AI-use register, 2026-12-05):
 
 1. As the shared ERP is lowered, NVDA moves closer to meeting the reserve's hurdle: the price fall needed for
    it to pass gets smaller. At an ERP of 3%, the gap will be about 3/5 of the gap at 5% (roughly a 38% fall
@@ -295,15 +306,15 @@ to meet the reserve's hurdle did not move at all.
 | Date | Tool / model | Use | How I checked it | Disposition |
 |---|---|---|---|---|
 | 2026-12-01 | Claude Code (Claude Opus 5.5) | Set up the capstone repo: copied the Project 1 and 2 code, repaired two import paths, wrote the README, document skeletons and reuse log | Reran both test suites (27 OK each); compared the copies with the source repos | accepted |
-| 2026-12-01 | Claude Code (Claude Opus 5.5) | Read the capstone spec and the repo; drafted a gap analysis and build plan (a multi-agent review pass removed a draft that pre-empted my Locked Record choice and my decision) | _(Drew: how you checked it)_ | _(Drew)_ |
-| 2026-12-01 | Claude Code (Claude Opus 5.5) | Wrote `integration.py`, `genai.py`, `components.py`, the combined `app.py`, 58 tests (66 after the hurdle), three repairs to reused code, and drafts of the README and the factual sections of this file | _(Drew: hand checks above; your review of the code)_ | _(Drew)_ |
-| 2026-12-01 | Claude Code (Claude Opus 5.5) | Ran `genai.py --models`, `--fetch`, `--run` (3 runs) and `integration.py --freeze`; diagnosed the two rejections; added the whole-table-line rule to the prompt; fixed a console printing crash | _(Drew: e.g. compared the rejected quotes with line 91 of `data/nvda_latest_10q.txt`)_ | _(Drew)_ |
-| 2026-12-01 | Claude Code (Claude Opus 5.5) | Built the hurdle at my request (my design: the reserve's ERP defines the test NVDA must meet): `hurdle()`, `hurdle_agrees()`, the Committee-page panel and chart, 8 tests; downloaded the Q1 FY2027 10-Q | _(Drew)_ | _(Drew)_ |
-| 2026-12-01 | Claude Code (Claude Opus 5.5) | Redesigned the interface at my request: a research pass on premium investment tools, a design spec, `ui.py` (shared design system) and the restyle of all three pages; the mission line is a draft for me to finalize | _(Drew)_ | _(Drew)_ |
-| 2026-12-01 | Claude Code (Claude Opus 5.5) | At my request, added the market comparison: fetched NVDA closes since 1 Oct, read the three November 8-Ks and recorded what they say, wrote `market.py`, the integration and Committee-page sections and 5 tests | _(Drew: e.g. checked the closes and the 8-K text against EDGAR)_ | _(Drew)_ |
-| 2026-12-02 | Claude Code (Claude Opus 5.5) | At my request, built the independent ERP source (Damodaran), the reverse stress test and the decision monitor, and the "Ask the analysis" agent (tools, loop, guard, offline mode, page, 36 tests, starter glossary and golden set) after a plan review and an independent code review | _(Drew)_ | _(Drew)_ |
-| 2026-12-02 | Purdue GenAI Studio (`gpt-oss:120b`) | The "Ask the analysis" agent (`agent.ask`): explains the system's results from tool calls; the guard caught a wrong Damodaran ERP (5.00% for 3.70%) in both live evaluations | guard + `test_agent.py` + golden-set evaluation | _(Drew)_ |
+| 2026-12-01 | Claude Code (Claude Opus 5.5) | Read the capstone spec and the repo; drafted a gap analysis and build plan (a multi-agent review pass removed a draft that pre-empted my Locked Record choice and my decision) | Read the gap analysis and plan against the capstone spec and approved it before any build | accepted |
+| 2026-12-01 | Claude Code (Claude Opus 5.5) | Wrote `integration.py`, `genai.py`, `components.py`, the combined `app.py`, 58 tests (66 after the hurdle), three repairs to reused code, and drafts of the README and the factual sections of this file | Hand checks (a)-(d) above, recomputed by me: all OK; all six test suites pass | accepted |
+| 2026-12-01 | Claude Code (Claude Opus 5.5) | Ran `genai.py --models`, `--fetch`, `--run` (3 runs) and `integration.py --freeze`; diagnosed the two rejections; added the whole-table-line rule to the prompt; fixed a console printing crash | On 1 Dec I checked the five figures of the accepted run against the filing: revenue and prior-year revenue (line 91, quarter columns), gross profit (line 93), inventory (line 448), excess purchase obligations (line 458) of `data/nvda_latest_10q.txt`: all correct | accepted |
+| 2026-12-01 | Claude Code (Claude Opus 5.5) | Built the hurdle at my request (my design: the reserve's ERP defines the test NVDA must meet): `hurdle()`, `hurdle_agrees()`, the Committee-page panel and chart, 8 tests; downloaded the Q1 FY2027 10-Q | Hand check (d): 1 − 81.76 / 221.30 = 63.1%, OK; the three-way hurdle check agrees | accepted |
+| 2026-12-01 | Claude Code (Claude Opus 5.5) | Redesigned the interface at my request: a research pass on premium investment tools, a design spec, `ui.py` (shared design system) and the restyle of all three pages; the mission line is a draft for me to finalize | Reviewed every redesigned page in the running app and sent screenshots back for changes (1 Dec) | accepted |
+| 2026-12-01 | Claude Code (Claude Opus 5.5) | At my request, added the market comparison: fetched NVDA closes since 1 Oct, read the three November 8-Ks and recorded what they say, wrote `market.py`, the integration and Committee-page sections and 5 tests | Checked NVDA's closes and the three 8-Ks' text against their sources (Yahoo Finance, SEC EDGAR) | accepted |
+| 2026-12-02 | Claude Code (Claude Opus 5.5) | At my request, built the independent ERP source (Damodaran), the reverse stress test and the decision monitor, and the "Ask the analysis" agent (tools, loop, guard, offline mode, page, 36 tests, starter glossary and golden set) after a plan review and an independent code review | Checked the Damodaran 1 Oct 2026 row in the workbook myself (5 Dec); reviewed all 10 rejected agent answers (dispositions above); reviewed the glossary and golden set | accepted |
+| 2026-12-02 | Purdue GenAI Studio (`gpt-oss:120b`) | The "Ask the analysis" agent (`agent.ask`): explains the system's results from tool calls; the guard caught a wrong Damodaran ERP (5.00% for 3.70%) in both live evaluations | guard + `test_agent.py` + golden-set evaluation; my review of every rejected answer (dispositions above) | accepted; the false rejects are accepted as the cost of a guard that fails closed |
 | 2026-12-05 | Claude Code (Claude Opus 5.5) | Tightened the wording of my Locked Changed-Input prediction; the input, the claims and the numbers are mine, and it did not run or judge the prediction | I compared the wording with what I dictated before committing | accepted |
-| 2026-12-05 | Claude Code (Claude Opus 5.5) | Drafted the factual sections of the decision memo from the frozen output; reworded my dictated recommendation and flagged where my reserve and system-verdict notes were wrong or unsupported | _(Drew: checked each memo number against `output/integrated_report.txt`)_ | _(Drew)_ |
+| 2026-12-05 | Claude Code (Claude Opus 5.5) | Drafted the factual sections of the decision memo from the frozen output; reworded my dictated recommendation and flagged where my reserve and system-verdict notes were wrong or unsupported | Checked each memo number against `output/integrated_report.txt` | accepted |
 | 2026-12-05 | Claude Code (Claude Opus 5.5) | Recorded my recommendation in `integration.COMMITTEE` and re-froze the output. This exposed a bug: the agent's guard rejected its own verbatim quote of my recommendation (my $115, 20% and 3.82% are not tool results). Fixed so only an exact quote is exempt from the number check; added a test that a quote with one number changed is still rejected (37 agent tests, 134 in all) | All suites passed in the freeze | accepted |
-| 2026-12-01 | Purdue GenAI Studio (`gpt-oss:120b`) | 10-Q reading in the system (`genai.call_genai`): runs 1-2 rejected by the guard, run 3 accepted | guard + the challenge case above | _(Drew)_ |
+| 2026-12-01 | Purdue GenAI Studio (`gpt-oss:120b`) | 10-Q reading in the system (`genai.call_genai`): runs 1-2 rejected by the guard, run 3 accepted | guard + my check of the five figures against the filing + the challenge case above | accepted (export controls "weakened" accepted after my challenge) |

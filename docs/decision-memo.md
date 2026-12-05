@@ -39,66 +39,40 @@ existing stop rule, and approve the system for decision use; rerun the system wh
 
 ## How the components connect
 
-The system answers two linked questions for one committee: whether to buy NVIDIA (Project 1, the corporate
-component), and how to allocate a foundation reserve with an objective of CPI + 4% and a 10% volatility cap
-(Project 2, the investment component).
-
-- **One shared input.** A single equity risk premium (ERP, base 5%) drives both: NVDA's cost of equity and
-  VT's expected return. It is set once and checked in both units; the run stops if the two sides disagree,
-  if their 10-year Treasury yields differ by more than 25bp, or if their dates are more than a month apart.
-- **The hurdle (reserve → NVDA).** The reserve can meet its mandate only if the ERP is at least **4.80%**.
-  The corporate engine values NVDA at that ERP: NVDA meets the reserve's ERP only at or below
-  **$81.76** a share.
-- **The reverse link (NVDA → reserve).** The ERP implied by NVDA's price (**1.15%**, beta and forecast held)
-  is passed back to the reserve's engine, which finds no mandate-passing mix at it.
+One equity risk premium (ERP, base 5%) drives both components: NVDA's cost of equity (Project 1) and VT's
+expected return in the reserve (Project 2: CPI + 4%, 10% volatility cap). The run stops if the two sides
+disagree on it, if their 10-year yields differ by more than 25bp, or if their dates are over a month apart.
+The reserve meets its mandate only at an ERP of at least **4.80%**; valued at that ERP, NVDA qualifies at
+or below **$81.76**. In reverse, the ERP implied by NVDA's price (**1.15%**) leaves the reserve no passing mix.
 
 ## What the system found
 
-- **NVDA does not meet the reserve's ERP.** Its price offers 1.15% against the 4.80% the reserve needs; it
-  would have to fall 63.1%, to $81.76. Three independent tests agree.
-- **The two components contradict each other.** Both rely on a 5% ERP, but NVDA's market price is consistent
-  with about 1.15%. At that ERP the reserve has no passing mix.
-- **An independent source points lower than 5%.** Damodaran's implied ERP for the S&P 500 on 1 Oct 2026 was
-  3.70%; five of his six methods are below 4.80%. At 3.70%, NVDA is worth $100.74 and the reserve has no
-  passing mix.
-- **What it would take for NVDA to pay 4.80% at $221.30:** a beta of 0.53 instead of 2.216, or FY2031
-  revenue of about $2.27 trillion instead of $622 billion (one of many paths).
-- **The market since the analysis.** NVDA fell 29.2% to $156.67 by 1 Dec (low $125.53 on 20 Nov). Its implied
-  ERP rose to 2.03% (2.78% at the low) but never reached 4.80% on any of 34 closes. The rule stayed WATCH/DEFER.
-- **10-Q monitoring (AI reading, verified by code).** Q2 FY2027: revenue $96.2B (holds), gross margin 74.98%
-  (weakened, just under the 75% forecast), excess purchase obligations 6.8% of inventory (holds), export
-  controls weakened by new H200 licensing limits. The rule with these facts stays WATCH/DEFER.
-- **Locked changed-input test (ERP 3%).** NVDA's base value rises to $118.48 and the rule stays WATCH/DEFER;
-  the fall needed to meet the reserve's hurdle stays 63.1%, because the hurdle does not depend on the assumed
-  ERP. The reserve has no passing mix at 3%.
+- **NVDA does not meet the reserve's ERP:** it offers 1.15% against 4.80% and would have to fall 63.1%.
+  Three independent tests agree. Both components assume 5%, which NVDA's price does not support (flagged).
+- **Independent source:** Damodaran's S&P 500 implied ERP on 1 Oct 2026 was 3.70% (five of six methods
+  below 4.80%). At 3.70%, NVDA is worth $100.74 and the reserve has no passing mix.
+- **Reverse stress:** at $221.30, NVDA pays 4.80% only with beta 0.53 (not 2.216) or FY2031 revenue of about
+  $2.27T (not $622B).
+- **Since the analysis:** NVDA fell 29.2% to $156.67 by 1 Dec (low $125.53); its implied ERP never reached
+  4.80% on any of 34 closes, and the rule stayed WATCH/DEFER.
+- **10-Q monitoring (AI reading, checked by code and by me):** revenue holds; gross margin 74.98% and export
+  controls weakened; the rule stays WATCH/DEFER.
+- **Locked changed-input test (ERP 3%):** NVDA's value rises to $118.48, still WATCH/DEFER; the 63.1% fall to
+  the hurdle is unchanged, and the reserve has no passing mix.
 
 ## What the system cannot establish
 
-- **The market-wide ERP.** The 1.15% comes from one stock's price, with its beta and forecast held fixed. It
-  shows how NVDA is priced, not what the market's premium is.
-- **Whether 5% is the right ERP.** Both decisions rest on this one judgment; the system shows the consequences
-  of other values but cannot choose between them.
-- **Anything after 14 Oct in the valuation.** The forecast, beta and rates are not updated for the Q3 FY2027
-  results (17 Nov) or the CEO's resignation and reinstatement (11 and 22 Nov). The Q3 10-Q has not yet been
-  read by the monitor.
-- **Why the price moved.** The system records the filings but does not attribute any price move to them.
-- **Facts the AI was not asked for.** The 10-Q reading covers only the listed facts and triggers, within the
-  excerpts it is given.
-- **Beta.** NVDA's cost of equity rests almost entirely on its beta (raw 2.216; Blume-adjusted 1.815).
+- **The market-wide ERP, or whether 5% is right.** The 1.15% reflects one stock with its beta and forecast
+  held; both decisions rest on one ERP judgment the system can test but not choose.
+- **Anything after 14 Oct in the valuation.** The Q3 FY2027 results and the November CEO events are not in
+  the forecast, and no price move is attributed to them. The Q3 10-Q has not yet been read.
+- **Beta and AI coverage.** NVDA's value rests mostly on beta (2.216; Blume 1.815); the AI reads only the
+  listed facts.
 
 ## Reversal triggers
 
-**NVDA (Project 1 rule, applied by the system):**
-- **Initiate** if NVDA closes at or below the base-case value ($78.83).
-- **Re-evaluate** (Drew) if NVDA reaches the high case, about $115.
-- **Meets the reserve's ERP** at or below $81.76.
-- **Do not initiate** if a 10-Q shows revenue below the same quarter a year earlier, gross margin below 67%,
-  or NVDA's EV/EBITDA at or above the lowest admitted peer's.
-- **Escalate and rerun** if excess purchase obligations exceed 12.8% of inventory, or the AI reading reports
-  any trigger breached.
-
-**Reserve (Project 2 rule):**
-- **Stop the pilot** if the committee's ERP falls below 4.85% (exact break-even 4.80%) or CPI inflation
-  rises above 3.82% (currently 3.72%): either leaves no mix that meets the mandate.
-
-**Next review:** the Q3 FY2027 10-Q, when filed: rerun `genai.py --fetch` and `--run`, then the integrated run.
+- **NVDA:** initiate at or below the base value ($78.83); re-evaluate at about $115; do not initiate on a
+  year-over-year revenue decline, gross margin below 67%, or EV/EBITDA at or above the lowest peer's;
+  escalate if excess purchase obligations exceed 12.8% of inventory or any AI trigger is breached.
+- **Reserve:** stop the pilot if my ERP falls below 4.85% or CPI exceeds 3.82% (now 3.72%).
+- **Next review:** the Q3 FY2027 10-Q, when filed.
