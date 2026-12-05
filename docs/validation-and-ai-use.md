@@ -237,6 +237,7 @@ Five parts, all in `test_integration.py` and all run before every freeze.
 | GenAI Studio null body or 429 is retried; an auth error is not | 3 tests with a fake server | OK |
 | Combined app: all three pages render with no exception, inside the app and run alone; the ERP what-if and reset work | Streamlit `AppTest`, 2026-12-01 | OK |
 | Display formatters: true minus signs, dashes for missing values, signed deltas, escaped text | 7 tests in `test_ui.py` | OK |
+| README cold run | Fresh `git clone` of the public repo into a new folder, new venv, `pip install -r requirements.txt`, then `integration.py`, the 134 capstone tests and every app page via Streamlit `AppTest` (2026-12-05) | OK: no failure; the only README caveat is the short-path note for Windows |
 | **Hand checks (mine)** | recomputed by hand, week of 1 Dec 2026: (a) 7.74% = 5.19% + 2.216 × 1.15%; (b) 0.05 ↔ 5.0 conversion; (c) one guard rejection on a reply I edited myself; (d) 1 − 81.76 / 221.30 = 63.1% | OK (all four) |
 
 The tests were drafted with Claude Code. Under the AI Boundary Card they are not evidence on their own;
