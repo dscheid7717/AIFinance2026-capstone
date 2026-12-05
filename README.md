@@ -6,12 +6,13 @@
 > **Education, not investment advice.** This is coursework for FIN 43900, AI in Finance, Purdue, Fall 2026.
 
 **Author:** Drew Scheiderer · **As of:** NVDA price 2026-10-14; reserve decision date 2026-10-30 ·
-**Status:** system built and frozen; the committee recommendation, the Locked Changed-Input Record and the
-videos are still to do.
+**Status:** final. System frozen; the committee recommendation is in
+[`docs/decision-memo.md`](docs/decision-memo.md) and the Locked Changed-Input Record in
+[`docs/validation-and-ai-use.md`](docs/validation-and-ai-use.md).
 
 ## Mission
 
-_Draft; wording is Drew's to finalize._ Give one investment committee a single, checked answer to two
+Give one investment committee a single, checked answer to two
 linked questions: whether NVIDIA's price pays the equity risk premium the foundation reserve needs, and how the
 reserve should be allocated. Every number is shown with its source, its date and the check behind it.
 
@@ -140,7 +141,7 @@ Copy `.env.example` to `.env` and fill in the values locally. `.env` is git-igno
 | `integration.py` | the shared ERP, the hurdle, the reverse link, the shared-input checks, the contradiction, the monitoring rule, the frozen output |
 | `genai.py` | the GenAI component: EDGAR download, prompt, GenAI Studio call, guard, trigger rules |
 | `agent.py`, `agent_page.py`, `test_agent.py` | the "Ask the analysis" agent: tools over the system's functions, the tool-calling loop, the answer guard, offline mode, the page and its tests |
-| `docs/agent-glossary.json`, `docs/agent-golden-set.json` | the definitions the agent page shows, and the evaluation questions (Drew's to edit) |
+| `docs/agent-glossary.json`, `docs/agent-golden-set.json` | the definitions the agent page shows, and the evaluation questions (reviewed by Drew) |
 | `market.py` | NVDA's closes since the analysis date, the 8-K filings in that window, and Damodaran's market-wide ERP (`data/nvda_prices.*`, `data/nvda_events.json`, `data/damodaran_ERPbymonth.xlsx`, `data/market_erp.json`) |
 | `ui.py`, `test_ui.py` | the design system all three pages share (colours, type, panels, tables, charts, number formats); display only, no finance |
 | `components.py` | loads the two components side by side (both name their engine `analysis.py`) |
