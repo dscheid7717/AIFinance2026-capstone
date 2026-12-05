@@ -10,7 +10,7 @@
 
 - **Decision:** the action for the committee on NVDA and on the reserve's portfolio process, with its
   conditions, and whether to approve, revise, defer or reject this system for decision use.
-- **Version:** the commit that froze `output/integrated_visible_output.json` `3a98eee` (2026-12-05).
+- **Version:** the commit that froze `output/integrated_visible_output.json` and `output/integrated_report.txt` `1f57608` (2026-12-05).
 - **As-of boundary:** NVDA market data is the 2026-10-14 close; the reserve uses the ALFRED vintage of
   2026-10-30. Nothing published later enters either valuation, with one disclosed exception carried over from Project 2: fund expense ratios were read on 2026-11-10 and are assumed unchanged. The GenAI monitoring reads the latest
   10-Q on EDGAR when it is run, as evidence after the as-of date. It never changes the frozen inputs,
