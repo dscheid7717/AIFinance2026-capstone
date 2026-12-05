@@ -1,5 +1,5 @@
 {
-  "status": "STARTER - Drew to edit; dispositions are Drew's",
+  "status": "REVIEWED - Drew, 2026-12-05",
   "note": "Starter questions for python agent.py --eval (live). expected_tools: at least one of these must be called. expected_numbers: values from the current system (2 Dec 2026 run) that a correct answer shows at its own rounding. forbidden_numbers: invented values the answer must not state. What-ifs use only the shared ERP or NVDA's price (inputs the app already exposes); no other input is varied, so the Locked Changed-Input Record stays blind.",
   "questions": [
     {"id": "Q1", "category": "factual", "expect": "answer",

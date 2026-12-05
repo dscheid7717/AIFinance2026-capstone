@@ -42,5 +42,5 @@
   ],
   "later_note": "after the 14 Oct 2026 as-of date: comparison only, never used in the valuation",
   "basis_note": "Damodaran's ERP is over the 10-year T-bond on his date (5.29% on 1 Oct 2026); this project's ERP is over its own 10-year yields (5.19% on 14 Oct for the corporate side, 4.98% on 29 Oct for the reserve). The bases differ by date and source and are not adjusted.",
-  "verified_by_student": null
+  "verified_by_student": "checked by Drew Scheiderer, 2026-12-05: 1 Oct 2026 row of data/damodaran_ERPbymonth.xlsx matches (ERP (T12m) 3.70%, T-bond 5.29%, all six methods)"
 }

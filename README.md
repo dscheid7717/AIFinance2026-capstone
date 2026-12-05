@@ -121,7 +121,7 @@ Other commands (on Windows, start each with `.venv\Scripts\python` instead of `p
 | `python integration.py --freeze` | runs all four test suites, then rewrites `output/` only if they pass |
 | `python market.py --erp` | re-reads the saved Damodaran workbook into `data/market_erp.json` (no network) |
 | `python market.py --fetch` | saves NVDA's daily closes since 1 Oct 2026 (Yahoo Finance) to `data/nvda_prices.csv` |
-| `python -m unittest test_integration test_genai test_ui test_agent -v` | 133 tests: shared inputs, the hurdle, the reverse link, the contradiction, the independent ERP source, the reverse stress test, the monitor, the monitoring rule, both AI guards, the display formatters |
+| `python -m unittest test_integration test_genai test_ui test_agent -v` | 134 tests: shared inputs, the hurdle, the reverse link, the contradiction, the independent ERP source, the reverse stress test, the monitor, the monitoring rule, both AI guards, the display formatters |
 | `python agent.py --ask "..."` / `--eval` | asks the agent one question / runs the golden set live and writes `output/agent_eval.json` (needs `GENAI_STUDIO_API_KEY`) |
 | `cd corporate; ..\.venv\Scripts\python -m unittest test_project -v` | Project 1's 27 tests (same for `investment`; on macOS/Linux use `../.venv/bin/python`) |
 | `python genai.py --fetch` | downloads NVIDIA's latest 10-Q from SEC EDGAR (needs `SEC_USER_AGENT` in `.env`) |

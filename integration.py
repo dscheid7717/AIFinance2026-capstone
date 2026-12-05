@@ -61,10 +61,15 @@ MAX_DATE_GAP_DAYS = 31         # the two as-of dates may be at most a month apar
 ERP_SEARCH = (0.0001, 0.15)    # bracket for the implied-ERP solve, decimals
 
 # The committee recommendation is Drew's (docs/decision-memo.md). Left empty until Drew records it.
+# Drew's recommendation, recorded 2026-12-05 (docs/decision-memo.md).
 COMMITTEE = {
-    "action": None,            # the action, with its conditions
-    "system_verdict": None,    # approve / revise / defer / reject the system for decision use
-    "committee_ask": None,
+    "action": ("NVDA: WATCH/DEFER; hold at least until the price reaches the DCF high case (about $115), then "
+               "re-evaluate NVDA and the broader market. Reserve: keep the 20% pilot (BIL 35 / VT 65) for 12 "
+               "months, reviewed quarterly; stop it if CPI inflation exceeds 3.82% or my ERP falls below 4.85%."),
+    "system_verdict": "Approve for decision use.",
+    "committee_ask": ("Approve WATCH/DEFER on NVDA with a review at $115, continue the 20% reserve pilot under its "
+                      "existing stop rule, and approve the system for decision use; rerun the system when NVIDIA "
+                      "files its Q3 FY2027 10-Q, before any change to either position."),
 }
 
 

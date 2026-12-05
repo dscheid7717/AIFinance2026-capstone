@@ -1,5 +1,5 @@
 {
-  "status": "DRAFT - Drew to review and edit",
+  "status": "REVIEWED - Drew, 2026-12-05",
   "note": "Definitions the 'Ask the analysis' page shows beside an answer, so defined terms come from this file and never from the model's own words. Drafted by Claude Code from the docstrings in integration.py and corporate/analysis.py; values (4.80%, 1.15%, ...) come from the tools, not from here.",
   "terms": {
     "break_even_erp": {

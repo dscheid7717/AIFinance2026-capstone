@@ -745,6 +745,12 @@ def _action_errors(text, committee_recorded):
     return [f"action statement / recommendation is not allowed: {', '.join(found)}"] if found else []
 
 
+def _committee_strings(strings):
+    """Drew's recorded recommendation fields from the tool results (empty while none is recorded)."""
+    return [v for k, v in strings if k in ("action", "system_verdict", "committee_ask") and v
+            and not v.startswith("not yet recorded")]
+
+
 def guard(answer, records, question=None):
     """Check a final answer against this turn's tool records. Returns (passed, errors, checks).
 
@@ -769,6 +775,12 @@ def guard(answer, records, question=None):
 
     # 2. numbers (numeric fields only; dates as whole dates; bound to the concept they describe; signs)
     masked, bad_dates = _check_dates(_masked(text), dates)
+    # A verbatim quote of Drew's recorded recommendation is exempt from the number check (its numbers are his,
+    # not a tool's); the quote must match the recorded text exactly, so nothing else gets through this way.
+    for q in _committee_strings(strings):
+        q = normalize(q)
+        for m in re.finditer(re.escape(q), text):
+            masked = masked[:m.start()] + " " * (m.end() - m.start()) + masked[m.end():]
     spelled = [m.group(0).strip() for m in SPELLED.finditer(masked)]
     tokens = list(NUMBER_TOKEN.finditer(masked))
     unmatched, wrong_field, uncited = [], [], []
@@ -853,8 +865,7 @@ def guard(answer, records, question=None):
         _collect_bools(rec.get("result"), meets, contra)
     actions = " | ".join(v for k, v in strings if k and "rule_action" in k)
     everything = " | ".join(v for _, v in strings)
-    committee_recorded = [v for k, v in strings if k in ("action", "system_verdict", "committee_ask") and v
-                          and not v.startswith("not yet recorded")]
+    committee_recorded = _committee_strings(strings)
     decision_errors = _decision_errors(text, meets, contra, actions, everything, committee_recorded)
     errors.extend(decision_errors)
     checks.append({"check": "Verdicts agree with the tool results (hurdle, contradiction, rule action, committee)",

@@ -30,7 +30,6 @@ INDEPENDENT ERP SOURCE -- Damodaran's implied ERP for the S&P 500
   2026-10-01: 3.70% over the T-bond (5.29%); his methods range 3.30% to 5.67%; 5 of 6 below the reserve's break-even.
   Re-based to this project's yields: 3.80% (corporate risk-free) and 4.01% (reserve DGS10).
   At 3.70%: NVDA value $100.74 -> WATCH/DEFER; reserve: no mix meets the mandate.
-  Not yet checked by the student against the workbook (data/market_erp.json, verified_by_student).
 
 REVERSE STRESS -- what would have to be true for NVDA to pay the reserve's ERP
   At $221.30 (2026-10-14) and the reserve's 4.80% ERP, holding everything else at the base case:
@@ -70,15 +69,11 @@ MONITORING (GenAI reading of the latest 10-Q): accepted
   Corporate rule with verified 10-Q facts: WATCH/DEFER
 
 COMMITTEE RECOMMENDATION (Drew's; docs/decision-memo.md)
-  Action: not yet recorded
-  System for decision use: not yet recorded
-  Committee ask: not yet recorded
+  Action: NVDA: WATCH/DEFER; hold at least until the price reaches the DCF high case (about $115), then re-evaluate NVDA and the broader market. Reserve: keep the 20% pilot (BIL 35 / VT 65) for 12 months, reviewed quarterly; stop it if CPI inflation exceeds 3.82% or my ERP falls below 4.85%.
+  System for decision use: Approve for decision use.
+  Committee ask: Approve WATCH/DEFER on NVDA with a review at $115, continue the 20% reserve pilot under its existing stop rule, and approve the system for decision use; rerun the system when NVIDIA files its Q3 FY2027 10-Q, before any change to either position.
 
 All checks passed: True
 
-OPEN STUDENT ITEMS (5; not part of the checks)
-  - data/market_erp.json: verified_by_student is empty (check the Damodaran workbook yourself)
-  - docs/agent-glossary.json: still marked DRAFT/STARTER
-  - docs/agent-golden-set.json: still marked DRAFT/STARTER
-  - integration.COMMITTEE: the recommendation is not recorded
+OPEN STUDENT ITEMS (1; not part of the checks)
   - docs/validation-and-ai-use.md: '(Drew' placeholders remain

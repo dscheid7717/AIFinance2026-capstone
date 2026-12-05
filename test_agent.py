@@ -3,6 +3,7 @@
 Run from the capstone folder:   python -m unittest test_agent -v
 """
 
+import copy
 import hashlib
 import json
 import os
@@ -407,6 +408,17 @@ class Offline(Base):
         res = agent.ask("Should the committee buy NVDA?", api_key=None, log_path=self.log)
         self.assertIn("cannot make or recommend", res["answer"])
         self.assertTrue(res["accepted"])
+
+    def test_only_a_verbatim_quote_of_the_recorded_recommendation_skips_the_number_check(self):
+        quote = "Hold until the price reaches $115; stop below 4.85%."
+        records = copy.deepcopy(rec("get_baseline"))         # the baseline is cached: change a copy only
+        records[0]["result"]["committee"]["action"] = quote
+        intro = "I cannot make or recommend a decision; the committee recommendation is Drew's. The system records it as: "
+        ok, errors, _ = agent.guard(intro + quote + " [T1]", records)
+        self.assertTrue(ok, errors)
+        ok, errors, _ = agent.guard(intro + quote.replace("$115", "$116") + " [T1]", records)
+        self.assertFalse(ok)
+        self.assertTrue(any("116" in e for e in errors), errors)
 
 
 class Log(Base):

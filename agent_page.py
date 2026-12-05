@@ -125,7 +125,7 @@ def render_turn(turn):
         if res.get("live_error"):
             ui.note(f"Live model unavailable this turn, answered offline: {res['live_error']}")
         if res["glossary"]:
-            ui.note("Defined terms, from the system's glossary (DRAFT, Drew to review), not the model's words:")
+            ui.note("Defined terms, from the system's glossary (reviewed by Drew), not the model's words:")
             ui.kv([(g["term"], g["definition"]) for g in res["glossary"]])
         _checks(res)
 

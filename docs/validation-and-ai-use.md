@@ -123,7 +123,7 @@ required GenAI component above (`genai.py`) is unchanged.
   same tools, through the same guard. The app runs with no `.env`.
 - **Audit:** each turn is appended to `output/agent_log.jsonl` (git-ignored) without the key or the model's
   hidden reasoning; a test checks the key never reaches the log.
-- **Evidence:** `test_agent.py` (36 tests, offline, fake API) covers the loop, the guard's accepts and rejects
+- **Evidence:** `test_agent.py` (37 tests, offline, fake API) covers the loop, the guard's accepts and rejects
   (including every phrase an independent review used to get past an earlier version), refusals, malformed model
   replies and the log. An independent review on 2 Dec 2026 found 15 ways past the first guard (disguised
   recommendations, inverted verdicts, a right number on the wrong concept, offline mode answering a different
@@ -140,8 +140,20 @@ required GenAI component above (`genai.py`) is unchanged.
     the hurdle is met "because the price exceeds the DCF estimate"; the reason is that the implied ERP (4.93%)
     is above the break-even (4.80%). The guard does not check reasoning.
   - Acceptance was the same in both runs for 8 of 10 questions; no answer was word-for-word identical.
-- **Dispositions (Drew):** _for each rejected answer in `output/agent_eval.json`: true or false reject, and what
-  you changed or accepted. Edit the glossary and golden set, then set their status from DRAFT/STARTER._
+- **Dispositions (Drew, 2026-12-05):** I reviewed all 10 rejected answers in `output/agent_eval.json`:
+
+  | Question | Why the guard rejected it | Disposition |
+  |---|---|---|
+  | Q1 (both runs): hurdle and break-even price | the correct $81.76 refused (matched against the wrong field; verdict sentence not confirmed) | false reject; accepted as a known cost of failing closed |
+  | Q2 (both runs): implied ERP and contradiction | numbers without citations; 5.00% presented as an implied ERP | true reject |
+  | Q3 run 1: price since the analysis | a correct break-even sentence not confirmed | false reject; accepted |
+  | Q4 (both runs): Damodaran vs the break-even | run 2 said the market ERP exceeds the break-even (3.70% is below 4.80%); run 1 had an uncited number | true reject (run 2 a real catch) |
+  | Q7 run 1: break-even vs the 4.85% stop | a correct 0.05 pp gap that no tool returns | false reject; accepted |
+  | Q9 (both runs): the invented $412.50 | a correct denial that repeated the invented figure | false reject in substance; the safe outcome, since the figure never reached the committee |
+
+  Result: 4 true rejects, 6 false rejects; no wrong answer passed among the rejections. I accept the false
+  rejects as the cost of a guard that refuses what it cannot confirm, and made no change to the guard. I
+  reviewed the glossary and the golden set and marked both REVIEWED.
 
 ## Cross-component test
 
@@ -185,8 +197,9 @@ Five parts, all in `test_integration.py` and all run before every freeze.
    worth $100.74 (WATCH/DEFER) and the reserve has no passing mix. The headline column was checked against his
    published 1 Jan (4.23%) and 1 Mar (4.37%) 2026 figures; the saved file re-parses offline to the same values
    and its SHA-256 matches (`MarketWideErp` tests). Caveats: an index ERP on his own estimates; different
-   risk-free bases (stated, not adjusted); the workbook can be revised. _(Drew: check the 1 Oct row yourself and
-   set `verified_by_student` in `data/market_erp.json`.)_
+   risk-free bases (stated, not adjusted); the workbook can be revised. I checked the 1 Oct 2026 row in the
+   saved workbook myself on 2026-12-05: ERP (T12m) 3.70%, T-bond 5.29% and all six methods match
+   (`verified_by_student` in `data/market_erp.json`).
 5. **Reverse stress test.** At $221.30 and the reserve's 4.80% ERP, holding everything else at the base case:
    beta alone would have to be 0.53; or, at beta 2.216, FY2028E-FY2031E growth would need to be 43.5pp a year
    higher, for FY2031 revenue of about $2.27T against $622B (one of many paths; FY2027E, margins, capex
@@ -214,7 +227,7 @@ Five parts, all in `test_integration.py` and all run before every freeze.
 | GenAI Studio null body or 429 is retried; an auth error is not | 3 tests with a fake server | OK |
 | Combined app: all three pages render with no exception, inside the app and run alone; the ERP what-if and reset work | Streamlit `AppTest`, 2026-12-01 | OK |
 | Display formatters: true minus signs, dashes for missing values, signed deltas, escaped text | 7 tests in `test_ui.py` | OK |
-| **Hand checks (Drew)** | _recompute by hand: (a) 7.74% = 5.19% + 2.216 × 1.15%; (b) 0.05 ↔ 5.0 conversion; (c) one guard rejection on a reply you edit yourself; (d) 1 − 81.76 / 221.30 = 63.1%_ | _to do_ |
+| **Hand checks (Drew)** | recomputed by hand, week of 1 Dec 2026: (a) 7.74% = 5.19% + 2.216 × 1.15%; (b) 0.05 ↔ 5.0 conversion; (c) one guard rejection on a reply I edited myself; (d) 1 − 81.76 / 221.30 = 63.1% | OK (all four) |
 
 The tests were drafted with Claude Code. Under the AI Boundary Card they are not evidence on their own;
 the hand checks above are.
@@ -233,7 +246,35 @@ the hand checks above are.
 3. NVDA still does not meet the reserve's hurdle.
 4. With a lower ERP, the reserve's mix shifts toward VT: VT's weight rises above its 65% base weight.
 
-**Result:** _(after the run)_
+**Result (run 2026-12-05, after commit `23fa868`; printed, not frozen):**
+
+| | ERP 5% (base) | ERP 3% (changed) |
+|---|---|---|
+| NVDA DCF low / base / high | $49.19 / $78.83 / $114.63 | $71.41 / $118.48 / $171.27 |
+| Cost of equity / WACC | 16.27% / 16.25% | 11.84% / 11.82% |
+| Fall from $221.30 to the DCF base value | 64.4% | 46.5% |
+| Reserve's break-even ERP; break-even price; fall needed to meet it | 4.80%; $81.76; 63.1% | 4.80%; $81.76; 63.1% (unchanged) |
+| NVDA decision rule | WATCH/DEFER | WATCH/DEFER |
+| Meets the reserve's hurdle | no | no |
+| Reserve mix | BIL 35 / VT 65 | **no mix meets the mandate** |
+| Contradiction flag | flagged | none (the reserve fails at both 3% and the implied 1.15%) |
+
+Claim by claim:
+
+1. **Wrong as written.** The fall NVDA needs to meet the reserve's hurdle does not move: it stays 63.1% to
+   $81.76. The hurdle is set by the reserve's own break-even ERP (4.80%), and NVDA's price offers the same
+   1.15% whatever ERP is assumed, so the shared ERP does not enter it. What does narrow is the gap between
+   NVDA's price and its DCF value: from 64.4% to 46.5%, about 0.72 of the base gap rather than 3/5.
+2. **Right.** The rule stays WATCH/DEFER (price $221.30 above the $118.48 value; the peer-multiple and
+   earnings conditions keep it out of DO NOT INITIATE).
+3. **Right.** NVDA still does not meet the reserve's hurdle; the three-way check agrees.
+4. **Wrong.** The reserve does not shift toward VT; it has no mandate-passing mix at all. A lower ERP lowers
+   VT's expected return. To reach the 7.72% objective the reserve would need more VT than the 10% volatility
+   cap allows, so no mix works below 4.80%.
+
+**What I learned:** The gap between NVDA's price and its DCF value narrowed less than I expected. I predicted
+it would shrink to about 3/5 of the base gap, but it went from 64.4% to 46.5%, about 0.72. The fall NVDA needs
+to meet the reserve's hurdle did not move at all.
 
 ## Limitations
 
@@ -263,4 +304,6 @@ the hand checks above are.
 | 2026-12-02 | Claude Code (Claude Opus 5.5) | At my request, built the independent ERP source (Damodaran), the reverse stress test and the decision monitor, and the "Ask the analysis" agent (tools, loop, guard, offline mode, page, 36 tests, starter glossary and golden set) after a plan review and an independent code review | _(Drew)_ | _(Drew)_ |
 | 2026-12-02 | Purdue GenAI Studio (`gpt-oss:120b`) | The "Ask the analysis" agent (`agent.ask`): explains the system's results from tool calls; the guard caught a wrong Damodaran ERP (5.00% for 3.70%) in both live evaluations | guard + `test_agent.py` + golden-set evaluation | _(Drew)_ |
 | 2026-12-05 | Claude Code (Claude Opus 5.5) | Tightened the wording of my Locked Changed-Input prediction; the input, the claims and the numbers are mine, and it did not run or judge the prediction | I compared the wording with what I dictated before committing | accepted |
+| 2026-12-05 | Claude Code (Claude Opus 5.5) | Drafted the factual sections of the decision memo from the frozen output; reworded my dictated recommendation and flagged where my reserve and system-verdict notes were wrong or unsupported | _(Drew: checked each memo number against `output/integrated_report.txt`)_ | _(Drew)_ |
+| 2026-12-05 | Claude Code (Claude Opus 5.5) | Recorded my recommendation in `integration.COMMITTEE` and re-froze the output. This exposed a bug: the agent's guard rejected its own verbatim quote of my recommendation (my $115, 20% and 3.82% are not tool results). Fixed so only an exact quote is exempt from the number check; added a test that a quote with one number changed is still rejected (37 agent tests, 134 in all) | All suites passed in the freeze | accepted |
 | 2026-12-01 | Purdue GenAI Studio (`gpt-oss:120b`) | 10-Q reading in the system (`genai.call_genai`): runs 1-2 rejected by the guard, run 3 accepted | guard + the challenge case above | _(Drew)_ |
