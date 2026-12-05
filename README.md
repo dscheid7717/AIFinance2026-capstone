@@ -9,6 +9,9 @@
 **Status:** final. System frozen; the committee recommendation is in
 [`docs/decision-memo.md`](docs/decision-memo.md) and the Locked Changed-Input Record in
 [`docs/validation-and-ai-use.md`](docs/validation-and-ai-use.md).
+**Videos (Unlisted):** [1, how I built it with AI](https://youtu.be/tN1dkFqCSxE) ·
+[2, technical overview](https://youtu.be/OoSnwsvELbE) · [3, committee presentation](https://youtu.be/8ZeHJOCm8Jc);
+corrected transcripts in [`docs/`](docs/).
 
 ## Mission
 

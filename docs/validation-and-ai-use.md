@@ -288,6 +288,61 @@ Claim by claim:
 it would shrink to about 3/5 of the base gap, but it went from 64.4% to 46.5%, about 0.72. The fall NVDA needs
 to meet the reserve's hurdle did not move at all.
 
+## Evidence graph, interface audit, failure budget and cold run
+
+The Week 15 working evidence, kept here as the handout asks. Every committee claim in the memo traces to
+one row.
+
+**Evidence graph**
+
+| Claim | Decision use | Component | Source / as of | Units | Output | Test / result | Owner | Reversal trigger |
+|---|---|---|---|---|---|---|---|---|
+| NVDA is WATCH/DEFER | NVDA action | corporate | 10-K FY2026, 10-Q Q2 FY2027; price 2026-10-14 | $ per share | DCF $49.19 / $78.83 / $114.63 vs $221.30 | Project 1's 27 tests; reuse unchanged | Drew | initiate at or below $78.83; re-evaluate at about $115 |
+| NVDA does not meet the reserve's ERP | NVDA action, committee ask | investment → corporate | ALFRED 2026-10-30; price 2026-10-14 | ERP %; $ | break-even 4.80%, price $81.76, fall 63.1% | 12 `Hurdle` tests; hand check (d) | Drew | price at or below $81.76 |
+| NVDA's price contradicts the shared 5% ERP | both actions | corporate → investment | price 2026-10-14; beta 2.216 | ERP % | implied 1.15%; reserve has no passing mix | hand check (a): 7.74% two ways | Drew | implied ERP at or above 4.80% |
+| The reserve pilot (BIL 35 / VT 65) meets the mandate at 5% | reserve action | investment | ALFRED 2026-10-30; CPI 3.72% | % a year | expected 7.80% vs 7.72% objective; volatility 9.69% | Project 2's 27 tests | Drew | CPI above 3.82% or my ERP below 4.85% |
+| The market-wide ERP is lower than mine | ERP judgment | `market.py` | Damodaran workbook, 1 Oct 2026 row (SHA-256) | % over T-bond 5.29% | 3.70% (3.79% Nov, 3.97% Dec) | `MarketWideErp` tests; my row check | Drew | my ERP falls below 4.85% |
+| The price fall since 14 Oct never met the hurdle | NVDA action | `market.py`, corporate | yfinance unadjusted closes to 2026-12-01 | ERP % | max implied 2.78% (20 Nov) on 34 closes | `RollingImpliedErp` tests | Drew | an implied ERP at or above 4.80% |
+| The latest 10-Q does not change the rule | NVDA action | `genai.py` | 10-Q Q2 FY2027 (filed 2026-08-26) | $ millions; % | revenue holds; margin 74.98% and export controls weakened | 18 guard tests; H200 challenge case | Drew | revenue below a year earlier; margin below 67% |
+| Approve the system for decision use | system verdict | all | this record | — | all checks pass | 134 + 27 + 27 tests; four hand checks; README cold run | Drew | any check fails; rerun on the Q3 FY2027 10-Q |
+
+The three hurdle checks share NVDA's beta and forecast, so they confirm the system is consistent, not that
+the conclusion is right three times over. The evidence from outside the model is Damodaran's ERP and the
+market prices after 14 Oct.
+
+**Interface audit**
+
+| Interface | Expected contract | Actual | Failure consequence | Repair / qualification |
+|---|---|---|---|---|
+| ERP units | one ERP in both engines | corporate decimal 0.05; investment percent 5.0 | a 100× error in one engine | `shared_input_checks` converts and stops the run on a mismatch (tested with 5 typed as a decimal) |
+| Risk-free rate | the same 10-year yield | ^TNX 5.19% (14 Oct) vs DGS10 4.98% (29 Oct) | inconsistent discounting | stop above a 25bp gap; 21bp disclosed |
+| As-of dates | same decision date | 14 Oct vs 30 Oct | stale input on one side | stop above 31 days; 16 days disclosed |
+| ERP stop level | the reserve's break-even | exact 4.80% vs Project 2's 0.05-grid 4.85% | a hurdle 5bp too high | **finding:** exact bisection for the hurdle; 4.85% kept as my typed stop level; tested to match the engine |
+| Price basis | unadjusted closes | `auto_adjust=False` | a split or dividend mismatch | stated in the data ledger |
+| 10-Q scale and frequency | $ millions, one quarter | quarterly margin vs the annual 75.0% forecast | a wrong breach call | guard checks one-quarter plausibility; the comparison is stated as quarterly vs annual |
+| Damodaran risk-free base | the same base | his T-bond 5.29% vs 5.19% / 4.98% | ERPs not like for like | re-based figures shown (3.80% / 4.01%); not adjusted |
+| Model version | fixed model and settings | `gpt-oss:120b`, temperature 0, logged per reply | a silent change of model | model and date recorded in each saved reading |
+
+**Failure budget (my three, in order)**
+
+| Priority | Failure mode | Evidence / uncertainty | Decision impact | Decisive test | Response / owner |
+|---:|---|---|---|---|---|
+| 1 | My 5% ERP is too high | market-wide 3.70%; NVDA implies 1.15% | below 4.80% the reserve has no passing mix; both decisions rest on it | Locked Record at 3%; ERP map | stop rule at 4.85%; quarterly review; Drew |
+| 2 | CPI rises above 3.82% | CPI 3.72% now, 0.10 points from the stop | the pilot stops | the objective (CPI + 4%) against the mix's expected return | check at each quarterly review; Drew |
+| 3 | The valuation is stale after 14 Oct | Q3 FY2027 results and the CEO events are not in the forecast | NVDA's value, and so the rule, could move | rerun with the Q3 FY2027 10-Q (`genai.py --fetch`) | the committee ask: rerun before any change; Drew |
+
+**README cold run (2026-12-05, commit `8a857da`)**
+
+| Environment | Commands | Elapsed | First failure | Visible output |
+|---|---|---|---|---|
+| Windows 11, Python 3.12.10, fresh `git clone` of the public repo into a new folder | `python -m venv .venv`; `pip install -r requirements.txt`; `python integration.py`; `python -m unittest discover`; app pages via Streamlit `AppTest` | about 3 minutes (clone and venv 17s, install 137s, run 2s, tests 31s) | none: all checks passed, 134 tests OK, 0 app exceptions | `output/integrated_report.txt` and `output/integrated_visible_output.json` |
+
+**Submission-integrity checkpoint (2026-12-05):** the repository, visible output, transcripts and all three
+videos open logged out; corrected captions are published on each video; the memo, Video 3, manifest, this
+record and the output agree on the action and the material numbers; no key, `.env` or private data is
+committed. Disposition: **GO WITH NAMED LIMITATION**: the valuation is as of 14 Oct 2026 and has not read
+the Q3 FY2027 10-Q.
+
 ## Limitations
 
 - The implied ERP is evidence about one stock's pricing with beta and forecast held, not a market-wide
@@ -319,3 +374,5 @@ to meet the reserve's hurdle did not move at all.
 | 2026-12-05 | Claude Code (Claude Opus 5.5) | Drafted the factual sections of the decision memo from the frozen output; reworded my dictated recommendation and flagged where my reserve and system-verdict notes were wrong or unsupported | Checked each memo number against `output/integrated_report.txt` | accepted |
 | 2026-12-05 | Claude Code (Claude Opus 5.5) | Recorded my recommendation in `integration.COMMITTEE` and re-froze the output. This exposed a bug: the agent's guard rejected its own verbatim quote of my recommendation (my $115, 20% and 3.82% are not tool results). Fixed so only an exact quote is exempt from the number check; added a test that a quote with one number changed is still rejected (37 agent tests, 134 in all) | All suites passed in the freeze | accepted |
 | 2026-12-01 | Purdue GenAI Studio (`gpt-oss:120b`) | 10-Q reading in the system (`genai.call_genai`): runs 1-2 rejected by the guard, run 3 accepted | guard + my check of the five figures against the filing + the challenge case above | accepted (export controls "weakened" accepted after my challenge) |
+| 2026-12-05 | Claude Code (Claude Opus 5.5) | Corrected YouTube's automatic captions of my three videos (names, tickers, numbers, stutters) into `docs/transcript-video-*.txt` and the caption files on YouTube; checked every number I said against this record | I compared the corrected captions with my recordings before publishing them on YouTube | accepted |
+| 2026-12-05 | Claude Code (Claude Opus 5.5) | Final audit against the course pages: assembled the evidence graph, interface audit and cold-run log above from this record, drafted the failure budget from the risks I named in the memo and Video 3, re-ran the cold run, re-froze the output (a stale open-item line), and changed the memo's "three independent tests" to "three separate checks" because they share NVDA's beta and forecast | every row traces to a test or a section of this record; I reviewed the failure-budget ranking | accepted |

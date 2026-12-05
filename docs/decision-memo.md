@@ -48,7 +48,7 @@ or below **$81.76**. In reverse, the ERP implied by NVDA's price (**1.15%**) lea
 ## What the system found
 
 - **NVDA does not meet the reserve's ERP:** it offers 1.15% against 4.80% and would have to fall 63.1%.
-  Three independent tests agree. Both components assume 5%, which NVDA's price does not support (flagged).
+  Three separate checks agree. Both components assume 5%, which NVDA's price does not support (flagged).
 - **Independent source:** Damodaran's S&P 500 implied ERP on 1 Oct 2026 was 3.70% (five of six methods
   below 4.80%). At 3.70%, NVDA is worth $100.74 and the reserve has no passing mix.
 - **Reverse stress:** at $221.30, NVDA pays 4.80% only with beta 0.53 (not 2.216) or FY2031 revenue of about

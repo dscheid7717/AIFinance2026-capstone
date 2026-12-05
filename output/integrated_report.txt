@@ -74,6 +74,3 @@ COMMITTEE RECOMMENDATION (Drew's; docs/decision-memo.md)
   Committee ask: Approve WATCH/DEFER on NVDA with a review at $115, continue the 20% reserve pilot under its existing stop rule, and approve the system for decision use; rerun the system when NVIDIA files its Q3 FY2027 10-Q, before any change to either position.
 
 All checks passed: True
-
-OPEN STUDENT ITEMS (1; not part of the checks)
-  - docs/validation-and-ai-use.md: '(Drew' placeholders remain
