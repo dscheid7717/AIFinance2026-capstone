@@ -1,0 +1,53 @@
+FIN 43900 Capstone, Video 2: Technical Overview
+https://youtu.be/OoSnwsvELbE  (Unlisted; 9:18)
+Speaker: Drew Scheiderer
+
+Transcript: YouTube's automatic captions, corrected against the recording for misheard names, tickers and numbers (e.g. Claude Code, GenAI Studio, Damodaran, 10-Q, $221.30), with repeated words and false starts removed. The same corrected captions are uploaded to the video.
+
+[0:00] Opening statements
+I'm Drew Scheiderer and this is video two, the technical overview of my FIN 439 capstone. I built with Claude Code, using Claude Opus 5.5 for the code, tests and document drafts, and the system calls Purdue GenAI Studio to read NVIDIA's 10-Q and to answer questions. The analysis and the decisions are all mine. This is education, not investment advice.
+
+[0:26] Architecture
+Here's the architecture. The corporate folder is Project 1, my NVIDIA valuation: pro forma, DCF, beta, comps, and a decision rule. The investment folder is Project 2, the foundation reserve: a mandate of CPI plus 4% with a 10% volatility cap and a constrained search over four funds. Both are reused with their own tests, 27 each, and the reuse log records every change. components.py loads them side by side. integration.py joins them. genai.py is the AI component that reads the 10-Q. agent.py is the question page. market.py holds data after the analysis date. And app.py is the Streamlit front end.
+
+[1:20] The shared input: the ERP
+The material input the components share is the equity risk premium. It is set once here at 5%. The corporate engine takes it as a decimal, 0.05, and the reserve takes it as a percent, 5.0.
+
+[1:43] Shared-input checks, failing on purpose
+shared_input_checks stops the whole run if the two sides disagree after conversion, if their 10-year Treasury yields differ by more than 25 basis points or if their as-of dates are more than a month apart. Here is the test failing on purpose. I'll push the corporate Treasury to 5.49%. The run refuses. The gap is 51 basis points against a limit of 25. No result is produced at all.
+
+[2:22] The hurdle: 4.80% and $81.76
+The main link is the hurdle. First, the system finds the lowest premium at which the reserve still has a mandate passing mix, by bisection on the reserve engine: 4.80%. Project 2 searched a 0.05 grid, which rounds it up to 4.85. Then the corporate engine values NVIDIA at 4.80. Because NVIDIA's WACC weights equity at the market price, the break-even price is solved as a fixed point: $81.76.
+
+[2:59] Three-way agreement
+hurdle_agrees then checks three ways of asking the same question: price versus value, the premium the price offers versus 4.80, and the reserve engine at that offered premium. All three must agree, and they all say no.
+
+[3:16] Implied ERP and the contradiction flag
+The reverse link runs the other way. The corporate engine solves for the premium that makes NVIDIA's DCF value equal its $221.30 price, with beta held at 2.216: 1.15%. Fed into the reserve, there's no passing mix, so the system flags a contradiction. Both projects assumed 5% and NVIDIA's price does not support it.
+
+[3:42] Independent hand check
+As an independent check, 5.19% plus 2.216 times 1.15% gives a cost of equity of 7.74%, which matches Project 1's reverse DCF from a different solve. I already computed that one by hand.
+
+[4:01] Extensions: Damodaran, reverse stress, monitor
+Three extensions. First, an independent premium. market.py reads Damodaran's monthly workbook, saved with a hash, and the October 1st row is 3.70%. At that premium, the reserve has no passing mix. Second, a reverse stress test: for NVIDIA to pay 4.80 at its price, beta would have to be 0.53, or 2031 revenue about $2.27 trillion. Third, a decision monitor: the implied premium at every close since the analysis date. It never reached 4.80, even at the November low.
+
+[4:51] The GenAI component and its guard
+Now, the required GenAI component. excerpts() pulls about 20,000 characters of the 10-Q around relevant keywords. build_prompt() asks the model for revenue, prior year revenue, gross profit, inventory, and excess purchase obligations, each with the exact passage it came from, plus a judgment on export controls: holds, weakened, or breached. call_genai() sends it to GenAI Studio, model gpt-oss-120b, at temperature zero, with retries. Then the guard rejects the whole reply unless every quote is in the filing word for word, every number appears in its own quote, the figures are plausible for one quarter, revenue is greater than gross profit, and the status is one of the three allowed values.
+
+[6:06] Why it is load-bearing
+It's load-bearing because the accepted facts feed the decision rule. But the thresholds are code, not AI. Gross margin below 67% or revenue below the same quarter a year earlier turns WATCH/DEFER into DO NOT INITIATE. Any breach trigger escalates into a rerun. Today the reading is: revenue holds, margin of 74.98% weakened, and export controls weakened, which I challenged and accepted as I explained in video one.
+
+[6:43] The Ask the Analysis agent
+The second AI component is the Ask the Analysis page. The model can only answer by calling the system's own functions: the baseline, the hurdle, a scenario that may change only the premium or the price, and a few others. The guard then checks that every number equals a tool result at the digits shown, that every number is cited, that verdict words agree with the results, and that there is no buy or sell advice. Asked for a decision, it quotes my recorded recommendation word for word. With no API key, it runs offline from the preset questions, like this one.
+
+[7:26] Tests and hand checks
+Here we go. Testing. This runs 134 capstone tests: the shared-input failures, the hurdle edge cases, the contradiction, the guards' accepts and rejects, and the display format. Each project's own 27 tests run too. The freeze command runs every suite and refuses to write the output if any test fails. Because AI wrote these tests, they don't count as evidence on their own. So the validation record also has my hand checks, as you can see. All OK.
+
+[8:03] Locked Changed-Input run
+This is the Locked Changed-Input Record run: the shared premium at 3% instead of 5. NVIDIA's base value rises to $118.48, still WATCH/DEFER. The fall needed to meet the hurdle: 63.1%, because the hurdle comes from the reserve, and the reserve has no passing mix. My prediction committed before this run got two of four claims right and the record explains the two I missed.
+
+[8:38] Limitations
+Here are the limitations. The implied premium comes from one stock, with beta and the forecast held, so it's not a market-wide estimate. The valuation is fixed at October 14th and does not include the Q3 results or the CEO events in November. The two components are priced 16 days apart, and the agent's guard checks numbers and verdicts, not reasoning. An answer can have right numbers and a wrong explanation.
+
+[9:07] Reproducing it
+Everything here reproduces from the README: clone, install, and run Streamlit. The frozen report is readable without running anything. Thank you for watching.

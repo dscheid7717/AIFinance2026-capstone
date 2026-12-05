@@ -1,0 +1,35 @@
+FIN 43900 Capstone, Video 1: How I Built It with AI
+https://youtu.be/tN1dkFqCSxE  (Unlisted; 5:01)
+Speaker: Drew Scheiderer
+
+Transcript: YouTube's automatic captions, corrected against the recording for misheard names, tickers and numbers (e.g. Claude Code, GenAI Studio, Damodaran, 10-Q, $221.30), with repeated words and false starts removed. The same corrected captions are uploaded to the video.
+
+[0:00] Opening statements
+Hi, I'm Drew Scheiderer and this is video one of my FIN 439 capstone: How I Built It with AI. Two statements. First, I built this system using Claude Code, specifically Opus 5.5, which wrote the code, the tests, and the drafts of the documents, all under my direction. The system itself calls Purdue GenAI Studio to read NVIDIA's 10-Q and to answer committee questions. The analysis and the decisions are mine. This is education, not investment advice.
+
+[0:30] What the system does
+So, this system joins two of my projects, an NVIDIA valuation and a foundation reserve portfolio, into one committee decision. The headline is this verdict: does NVIDIA's price pay the ERP that my reserve needs? The answer is no.
+
+[0:48] How I worked with Claude Code
+Here's how I worked. I started by having Claude Code read the capstone spec and my two project repos and write a gap analysis and a build plan. I read the plan against the spec and improved it before anything was built. From there, I directed and Claude Code built. It reused both projects' engines unchanged, wrote the integration layer, and drafted the tests and documentation.
+
+[1:11] My design decisions
+The most important design decisions were mine. At first, the link between the projects ran one way. NVIDIA's price implied a premium and the reserve tested it. I asked whether we could flip it, so the reserve defines the premium it needs and NVIDIA is tested against that. That became the hurdle on this page. I also asked for the market update after NVIDIA's fall, and for an AI agent that the committee can question, after my professor mentioned embedding an agent as an above and beyond feature.
+
+[1:46] Where AI was wrong: the quote guard
+AI was wrong several times and the project was built to catch that. The first time the GenAI component read the 10-Q, the model wrote a quote that is not in the filing. It took a table line and dropped a column. My guard checks every quote word for word, so it rejected the reply. It did it again on the second run. We added one rule to the prompt, quote the whole table line, without loosening the guard, and the third run passed.
+
+[2:18] Challenging the H200 rating
+I also challenged the model myself. It rated export controls as weakened, but the filing reports a $400 million charge on NVIDIA's H200 chips, and my own prompt calls a charge a breach. I thought the charge was new this quarter caused by tariffs, so I checked the previous quarter's 10-Q. The tariff was already there in Q1, but the charge was not. So the charge was new but the cause was China restricting the sales. The charge was about 0.6% of the quarter's gross profit. So I accepted 'weakened' and wrote down why.
+
+[2:58] Testing the agent
+The agent was tested the same way. An independent review found 15 ways past its first guard, and all were fixed. In the live evaluation, the guard caught the model stating Damodaran's premium as 5% when the source says 3.70%. I went through all 10 rejected answers myself. Four were real errors; six were correct answers the strict guard refused. I accepted that cost.
+
+[3:29] AI reviewing my reasoning; my own checks
+AI also reviewed my reasoning. When I drafted my reserve recommendation, Claude Code pointed out that two of my conditions ran backward, and that my reason for holding a 5% premium was picking the answer I wanted. I rewrote them myself, and none of the AI-written tests count as evidence on their own. I recomputed four key numbers by hand, checked five figures against the filing, and checked the Damodaran source row myself. Every AI use is in this register, with how I checked it and whether I accepted it.
+
+[4:05] Locked Changed-Input Record
+One part was AI-off: the Locked Changed-Input Record. I predicted what would happen if the shared equity premium dropped from 5% to 3%, and I committed it to GitHub before the run. That's this commit, at 11:25 on December 5th. I got two of the four claims right. I expected NVIDIA to get closer to the hurdle and it didn't because the hurdle comes from the reserve, not the assumed premium, and I expected the reserve to buy more stocks, but it had no passing mix at all.
+
+[4:44] What I learned
+Here's what I learned. AI made me much faster, but every number it touched needed a referee, either code or myself. The work I'm proudest of is the research behind the NVIDIA valuation, which finished before the stock fall started happening. Thank you for watching.

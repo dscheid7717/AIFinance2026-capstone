@@ -1,0 +1,47 @@
+FIN 43900 Capstone, Video 3: Committee Presentation
+https://youtu.be/8ZeHJOCm8Jc  (Unlisted; 6:55)
+Speaker: Drew Scheiderer
+
+Transcript: YouTube's automatic captions, corrected against the recording for misheard names, tickers and numbers (e.g. Claude Code, GenAI Studio, Damodaran, 10-Q, $221.30), with repeated words and false starts removed. The same corrected captions are uploaded to the video.
+
+[0:00] Opening statements
+Good afternoon. I'm Drew Scheiderer, and this is my recommendation to the investment committee with the system running live. I built it with Claude Code, using Claude Opus 5.5 for the code and the document drafts, and the system uses Purdue GenAI Studio to read NVIDIA's filings. The analysis and the decisions are all mine. This is education, not investment advice.
+
+[0:26] The committee's two questions
+You asked two questions: should we initiate a position in NVIDIA, and should the foundation's reserve move to the constrained portfolio of BIL, IEF, LQD and VT with a target of inflation plus 4% and a 10% volatility cap? Both answers rest on one shared assumption, the equity risk premium, and this system tests them together.
+
+[0:54] Headline: the hurdle
+Here's the headline. Our reserve only works if stocks pay at least 4.80% over Treasuries. At $221.30, NVIDIA's price pays 1.15%. NVIDIA meets the hurdle at $81.76 or below, which would be a 63% fall. Three independent tests in the system agree it does not meet the hurdle.
+
+[1:27] The valuation range
+Why? My discounted cash flow valuation gives a range of $49 low, $79 base, and $115 high. The price is above even the high case. This chart shows NVIDIA's value at each premium. It only reaches the price at a premium of about 1%. NVIDIA does trade below its peers on EV to EBITDA, which is why the rule says WATCH/DEFER, not DO NOT INITIATE.
+
+[2:03] Two checks: Damodaran and reverse stress
+Two checks on that. First, an independent source. Professor Damodaran's implied premium for the whole S&P 500 was 3.70% on October 1st, lower than our 5. Second, what would have to be true for NVIDIA's price to pay our 4.80? A beta of 0.53 instead of 2.2, or a 2031 revenue of about $2.27 trillion, almost four times my forecast.
+
+[2:37] Since the analysis date
+Since my analysis date on October 14th, NVIDIA fell as low as $125.53 on November 20th and closed at $156.67 on December 1st. The valuation isn't re-dated, but at every one of those 34 closes, the premium NVIDIA's price offers stayed below 4.80. Even at the low, it would not have met our hurdle.
+
+[3:07] 10-Q monitoring
+The system also monitors NVIDIA's latest 10-Q with AI, and code checks every figure. Revenue holds. Gross margin is at 74.98% just under our 75% forecast. Export controls are weakened, and there was a $0.4 billion H200 charge which I checked against the previous quarter's filing and judged not material. With those facts, the rule stays WATCH/DEFER.
+
+[3:38] Recommendation: NVIDIA
+My recommendation on NVIDIA: watch and defer. The price is far above every case in my valuation. I'll hold that view at least until NVIDIA reaches my high case, about $115 a share. At that level, I'll re-evaluate NVIDIA and the broader market before any decision to initiate.
+
+[4:01] Recommendation: the reserve
+Here on the reserve screen, we see: keep the pilot, BIL 35 / VT 65, with 20% of the reserve for 12 months reviewed quarterly. My stop rule is unchanged: we stop if inflation rises above 3.82% or if my premium estimate falls below 4.85%. Inflation is at 3.72%, so that's the trigger to watch most closely. Damodaran's 3.70% doesn't trigger the rule. I hold 5% because I don't believe today's low premiums will last and his own estimate has already risen to 3.97% by December 1st.
+
+[4:46] Testing my own judgment
+I tested my own judgment too. Before running it, I predicted what would happen at a 3% premium and locked that prediction on GitHub. NVIDIA stayed WATCH/DEFER, as I predicted, but the reserve lost every passing mix, which I did not predict. That's the main risk in this recommendation: both decisions rest on one premium.
+
+[5:14] Limitations
+Here are the limitations, what the system could not establish: the market's true premium, anything after October 14th in the valuation, including the Q3 results and the CEO's resignation and reinstatement, and why the price moved.
+
+[5:31] System verdict
+Within those limits, I recommend approving the system for decision use. Every cross-component check passes and all tests pass, and I've checked the key numbers and every AI rejection myself.
+
+[5:49] What would reverse this
+Here's what would reverse this. On NVIDIA, we initiate at or below the base value of $78.83 and we re-evaluate at $115. We'd move to DO NOT INITIATE if a 10-Q shows revenue falling year-over-year, gross margin below 67% or NVIDIA's EV to EBITDA at or above its cheapest peer. On the reserve, the stop rule I just described.
+
+[6:30] The ask
+So, my ask today: approve watch and defer on NVIDIA, with a review at $115; continue the 20% reserve pilot under its existing stop rule; approve this system for decision use; and rerun the system when NVIDIA files its Q3 10-Q, before any change to either position. Thank you.
